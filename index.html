@@ -372,17 +372,35 @@ function openBusinessSignup(){
   businessAuthEl('signupMobile').value=businessAuthEl('businessMobile').value.trim();
 }
 let passwordRecoveryActive=false;
+function showPasswordRecoveryForm(){
+  passwordRecoveryActive=true;
+  businessAuthEl('publicLanding').hidden=true;
+  businessAuthEl('businessLoginGate').classList.add('hidden');
+  businessAuthEl('businessSignupGate').classList.add('hidden');
+  businessAuthEl('forgotPasswordGate').classList.add('hidden');
+  businessAuthEl('resetPasswordGate').classList.remove('hidden');
+  businessAuthEl('resetPasswordMessage').textContent='Naya password set karein.';
+}
 businessAuthClient.auth.onAuthStateChange((event,session)=>{
-  if(event==='PASSWORD_RECOVERY'){
-    passwordRecoveryActive=true;
-    businessAuthEl('publicLanding').hidden=true;
-    businessAuthEl('businessLoginGate').classList.add('hidden');
-    businessAuthEl('businessSignupGate').classList.add('hidden');
-    businessAuthEl('forgotPasswordGate').classList.add('hidden');
-    businessAuthEl('resetPasswordGate').classList.remove('hidden');
-    businessAuthEl('resetPasswordMessage').textContent='Naya password set karein.';
-  }
+  if(event==='PASSWORD_RECOVERY' && session){showPasswordRecoveryForm();}
 });
+// Also handle recovery links opened directly in Android browsers, where the URL
+// fragment can be restored after the initial auth event has already fired.
+(async()=>{
+  try{
+    const hash=new URLSearchParams(String(window.location.hash||'').replace(/^#/,''));
+    if(hash.get('type')==='recovery' && (hash.get('access_token')||hash.get('code'))){
+      const {data,error}=await businessAuthClient.auth.getSession();
+      if(!error && data.session){showPasswordRecoveryForm();return;}
+      if(hash.get('code')){
+        const {data:exchange,error:exchangeError}=await businessAuthClient.auth.exchangeCodeForSession(hash.get('code'));
+        if(!exchangeError && exchange.session){showPasswordRecoveryForm();return;}
+      }
+      businessAuthEl('businessLoginGate').classList.remove('hidden');
+      businessAuthMessage('Reset link verify nahi ho paya. Link ko dobara open karein ya naya link mangwayein.');
+    }
+  }catch(error){console.warn('Password recovery link handling:',error);}
+})();
 businessAuthEl('forgotPasswordBtn').addEventListener('click',()=>{
   const email=businessAuthEl('businessEmail').value.trim().toLowerCase();
   businessAuthEl('forgotPasswordEmail').value=email;

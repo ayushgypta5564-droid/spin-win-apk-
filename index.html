@@ -257,6 +257,7 @@ async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='
   const mobile=normalizeMobile(selectedMobile);
   if(!businessName||mobile.length!==10)throw new Error('Login ke liye Business Name aur 10-digit Mobile Number zaroori hai.');
   currentBusinessLogin={businessName,mobile};
+  try{localStorage.setItem('spinwin_business_identity',JSON.stringify(currentBusinessLogin));}catch(_){}
   let businessRow=providedBusiness;
   if(!businessRow){
     const {data:business,error:businessError}=await businessAuthClient.from('businesses')
@@ -453,7 +454,7 @@ async function startSaasSubscription(plan){
           const verified=await verifyResponse.json();
           if(!verifyResponse.ok)throw new Error(verified.error||'AutoPay verification complete nahi hui.');
           message.textContent='AutoPay enabled! Subscription active ho gayi.';
-          await checkBusinessAccess(sessionData.session.user);
+          await checkBusinessAccess(sessionData.session.user,currentBusinessLogin.businessName,currentBusinessLogin.mobile);
         }catch(error){message.textContent=(error.message||'Verification pending.')+' Agar amount debit hua hai to dobara payment na karein; support se contact karein.';}
       },
       modal:{ondismiss:function(){message.textContent='AutoPay setup cancel hua. Mandate authorize kiye bina subscription activate nahi hogi.';}}
@@ -491,7 +492,7 @@ businessAuthEl('recoverPreviousPaymentBtn').addEventListener('click',async()=>{
     const result=await response.json();
     if(!response.ok)throw new Error(result.error||'Payment recovery verify nahi ho paya.');
     message.textContent='Payment verified. Subscription activate ho gayi; Dashboard khul raha hai...';
-    await checkBusinessAccess(session.user);
+    await checkBusinessAccess(session.user,currentBusinessLogin.businessName,currentBusinessLogin.mobile);
   }catch(error){
     message.textContent=(error.message||'Recovery failed.')+' Agar amount debit hua hai to dobara payment na karein.';
   }finally{button.disabled=false;}
@@ -504,8 +505,13 @@ businessAuthEl('subscriptionLogoutBtn').addEventListener('click',async()=>{
 (async()=>{
   try{
     const {data}=await businessAuthClient.auth.getSession();
-    if(data.session)await checkBusinessAccess(data.session.user);
-    else showBusinessLogin();
+    let savedIdentity={};
+    try{savedIdentity=JSON.parse(localStorage.getItem('spinwin_business_identity')||'{}');}catch(_){}
+    if(data.session && savedIdentity.businessName && savedIdentity.mobile){
+      await checkBusinessAccess(data.session.user,savedIdentity.businessName,savedIdentity.mobile);
+    }else{
+      showBusinessLogin();
+    }
   }catch(error){showBusinessLogin();businessAuthMessage(error.message||'Please login.');}
 })();
 </script>

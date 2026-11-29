@@ -294,7 +294,7 @@ async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='
     subscriptionExpiryTimer=setTimeout(async()=>{
       try{
         const {data:sessionData}=await businessAuthClient.auth.getSession();
-        if(sessionData.session?.user)await checkBusinessAccess(sessionData.session.user,currentBusinessLogin.businessName,currentBusinessLogin.mobile);
+        if(sessionData.session?.user)await checkBusinessAccess(verifySession.user,currentBusinessLogin.businessName,currentBusinessLogin.mobile);
       }catch(error){
         businessAuthEl('subscriptionRequiredGate').classList.remove('hidden');
         businessAuthEl('overlay').classList.add('hidden');
@@ -330,7 +330,7 @@ async function updateSubscriptionPricing(){
   }
 }
 function showPublicHome(){document.querySelectorAll('.public-legal').forEach(el=>el.classList.remove('active'));const home=document.getElementById('publicHomeContent');if(home)home.hidden=false;}
-function openBusinessLogin(){appEntryRequested=true;businessAuthEl('publicLanding').hidden=true;businessAuthEl('businessLoginGate').classList.remove('hidden');businessAuthEl('businessEmail').focus();}
+function openBusinessLogin(){appEntryRequested=true;businessAuthEl('publicLanding').hidden=true;businessAuthEl('businessSignupGate').classList.add('hidden');businessAuthEl('businessLoginGate').classList.remove('hidden');businessAuthEl('businessEmail').focus();}
 businessAuthEl('publicLoginBtn').addEventListener('click',openBusinessLogin);
 businessAuthEl('publicGetStartedBtn').addEventListener('click',openBusinessLogin);
 document.querySelectorAll('.public-plan-btn').forEach(button=>button.addEventListener('click',openBusinessLogin));

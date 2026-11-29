@@ -159,15 +159,40 @@ html,body{overflow:hidden}
     <img class="logo form-logo business-logo" alt="Business logo">
     <h2>Business Login</h2>
     <label for="businessName">Business Name</label>
-    <input id="businessName" autocomplete="organization" placeholder="Raj Laxmi Enterprises" required>
-    <label for="businessEmail">Email</label>
+    <input id="businessName" autocomplete="organization" placeholder="Enter business name" required>
+    <label for="businessMobile">Mobile Number</label>
+    <input id="businessMobile" type="tel" inputmode="numeric" autocomplete="tel" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number" required>
+    <label for="businessEmail">Email ID</label>
     <input id="businessEmail" type="email" autocomplete="username" placeholder="Enter email" required>
     <label for="businessPassword">Password</label>
-    <input id="businessPassword" type="password" autocomplete="current-password" placeholder="Password (8+ characters)" minlength="8" required>
+    <input id="businessPassword" type="password" autocomplete="current-password" placeholder="Password (minimum 8 characters)" minlength="8" required>
     <button type="submit" id="businessLoginBtn">Login</button>
     <button type="button" id="businessBackToWebsiteBtn" style="margin-top:8px;background:#ffffff20;color:#fff;border:1px solid #ffffff55" onclick="appEntryRequested=false;showBusinessLogin()">Back to website</button>
     <button type="button" id="businessSignupBtn">Create Account</button>
     <p class="hint" id="businessAuthMessage" role="status"></p>
+  </form>
+</div>
+<div class="overlay hidden" id="businessSignupGate" style="z-index:110">
+  <form class="form-card" id="businessSignupForm">
+    <img class="logo form-logo business-logo" alt="Business logo">
+    <h2>Create Business Account</h2>
+    <label for="signupOwnerName">Owner Name</label>
+    <input id="signupOwnerName" autocomplete="name" placeholder="Enter owner name" required>
+    <label for="signupMobile">Mobile Number</label>
+    <input id="signupMobile" type="tel" inputmode="numeric" autocomplete="tel" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number" required>
+    <label for="signupBusinessName">Business Name</label>
+    <input id="signupBusinessName" autocomplete="organization" placeholder="Enter business name" required>
+    <label for="signupCity">City</label>
+    <input id="signupCity" autocomplete="address-level2" placeholder="Enter city" required>
+    <label for="signupState">State</label>
+    <input id="signupState" autocomplete="address-level1" placeholder="Enter state" required>
+    <label for="signupEmail">Email ID</label>
+    <input id="signupEmail" type="email" autocomplete="email" placeholder="Enter email" required>
+    <label for="signupPassword">Password</label>
+    <input id="signupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Minimum 8 characters" required>
+    <button type="submit" id="businessCreateAccountBtn">Create Account</button>
+    <button type="button" id="businessSignupBackBtn" style="margin-top:8px;background:#ffffff20;color:#fff;border:1px solid #ffffff55">Back to Login</button>
+    <p class="hint" id="businessSignupMessage" role="status"></p>
   </form>
 </div>
 <div class="overlay hidden" id="subscriptionRequiredGate" style="z-index:100">
@@ -224,37 +249,51 @@ let appEntryRequested=false;
 function showBusinessLogin(){if(typeof applyBusinessLogo==='function')applyBusinessLogo(null);businessAuthEl('subscriptionRequiredGate').classList.add('hidden');businessAuthEl('paymentGate').classList.add('hidden');businessAuthEl('overlay').classList.add('hidden');businessAuthEl('game').classList.remove('active');if(appEntryRequested){businessAuthEl('publicLanding').hidden=true;businessAuthEl('businessLoginGate').classList.remove('hidden');}else{businessAuthEl('businessLoginGate').classList.add('hidden');businessAuthEl('publicLanding').hidden=false;showPublicHome();}}
 function enterExistingApp(){businessAuthEl('publicLanding').hidden=true;businessAuthEl('businessLoginGate').classList.add('hidden');businessAuthEl('subscriptionRequiredGate').classList.add('hidden');businessAuthEl('paymentGate').classList.add('hidden');businessAuthEl('offerChoicePage').classList.add('hidden');businessAuthEl('overlay').classList.remove('hidden');document.body.classList.add('customer-open');$('backBtn').style.display='flex';$('menuBtn').style.display='flex';}
 let subscriptionExpiryTimer=null;
-async function checkBusinessAccess(user){
+let currentBusinessLogin={businessName:'',mobile:''};
+async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='',providedBusiness=null){
   if(subscriptionExpiryTimer){clearTimeout(subscriptionExpiryTimer);subscriptionExpiryTimer=null;}
   businessAuthMessage('Checking business account...');
-  const {data:business,error:businessError}=await businessAuthClient.from('businesses').select('id,business_name').eq('owner_id',user.id).maybeSingle();
-  if(businessError)throw businessError;
-  let businessRow=business;
+  const businessName=String(selectedBusinessName||'').trim();
+  const mobile=normalizeMobile(selectedMobile);
+  if(!businessName||mobile.length!==10)throw new Error('Login ke liye Business Name aur 10-digit Mobile Number zaroori hai.');
+  currentBusinessLogin={businessName,mobile};
+  let businessRow=providedBusiness;
   if(!businessRow){
-    const name=(user.user_metadata && user.user_metadata.business_name ? String(user.user_metadata.business_name).trim() : '') || businessAuthEl('businessName').value.trim();
-    if(!name)throw new Error('Business Name nahi mila. Login form mein Business Name bharein.');
-    const {data:created,error:createError}=await businessAuthClient.from('businesses').insert({owner_id:user.id,business_name:name}).select('id,business_name').single();
-    if(createError)throw createError;
-    businessRow=created;
+    const {data:business,error:businessError}=await businessAuthClient.from('businesses')
+      .select('id,business_name,phone,owner_name,city,state')
+      .eq('owner_id',user.id).ilike('business_name',businessName).eq('phone',mobile).maybeSingle();
+    if(businessError)throw businessError;
+    businessRow=business;
   }
+  if(!businessRow){
+    const meta=user.user_metadata||{};
+    const metaName=String(meta.business_name||'').trim();
+    const metaPhone=normalizeMobile(meta.phone||'');
+    if(metaName.toLowerCase()===businessName.toLowerCase() && metaPhone===mobile){
+      const profile={owner_name:String(meta.owner_name||''),phone:mobile,business_name:businessName,city:String(meta.city||''),state:String(meta.state||'')};
+      const {data:created,error:createError}=await businessAuthClient.from('businesses').insert({owner_id:user.id,...profile}).select('id,business_name,phone').single();
+      if(createError)throw createError;
+      businessRow=created;
+    }
+  }
+  if(!businessRow)throw new Error('Business Name ya Mobile Number match nahi hua. Signup ke waqt use ki gayi details check karein.');
   currentBusinessId=businessRow.id;
   const ownerEmail=String(user.email||'').trim().toLowerCase();
+  const isAdmin=ownerEmail==='anshukumar94074@gmail.com';
   const razorpayDiagnosticButton=businessAuthEl('adminRazorpayCheckBtn');
-  if(razorpayDiagnosticButton)razorpayDiagnosticButton.style.display=ownerEmail==='anshukumar94074@gmail.com'?'block':'none';
-  if(typeof loadBusinessCloudData==='function') await loadBusinessCloudData(currentBusinessId,ownerEmail==='anshukumar94074@gmail.com');
-  if(ownerEmail==='anshukumar94074@gmail.com'){
-    enterExistingApp();
-    return;
-  }
-  const {data:subs,error:subError}=await businessAuthClient.from('subscriptions').select('status,expires_at').eq('business_id',businessRow.id).eq('status','active').order('expires_at',{ascending:false}).limit(1);
+  if(razorpayDiagnosticButton)razorpayDiagnosticButton.style.display=isAdmin?'block':'none';
+  if(typeof loadBusinessCloudData==='function') await loadBusinessCloudData(currentBusinessId,isAdmin);
+  if(isAdmin){enterExistingApp();return;}
+  const {data:subs,error:subError}=await businessAuthClient.from('subscriptions').select('status,expires_at')
+    .eq('business_id',businessRow.id).eq('status','active').order('expires_at',{ascending:false}).limit(1);
   if(subError)throw subError;
-  const activeSubscription=(subs||[]).filter(item=>item.expires_at && new Date(item.expires_at).getTime()>Date.now()).sort((a,b)=>new Date(b.expires_at)-new Date(a.expires_at))[0];
+  const activeSubscription=(subs||[]).find(item=>item.expires_at&&new Date(item.expires_at).getTime()>Date.now());
   if(activeSubscription){
     const remaining=Math.max(0,new Date(activeSubscription.expires_at).getTime()-Date.now());
     subscriptionExpiryTimer=setTimeout(async()=>{
       try{
         const {data:sessionData}=await businessAuthClient.auth.getSession();
-        if(sessionData.session?.user)await checkBusinessAccess(verifySession.user);
+        if(sessionData.session?.user)await checkBusinessAccess(sessionData.session.user,currentBusinessLogin.businessName,currentBusinessLogin.mobile);
       }catch(error){
         businessAuthEl('subscriptionRequiredGate').classList.remove('hidden');
         businessAuthEl('overlay').classList.add('hidden');
@@ -264,8 +303,9 @@ async function checkBusinessAccess(user){
     enterExistingApp();return;
   }
   businessAuthEl('businessLoginGate').classList.add('hidden');
+  businessAuthEl('businessSignupGate').classList.add('hidden');
   businessAuthEl('subscriptionRequiredGate').classList.remove('hidden');
-  businessAuthEl('subscriptionMessage').textContent='Apne business ke liye plan select karein. Payment Razorpay ke secure checkout se hoga.';
+  businessAuthEl('subscriptionMessage').textContent='Apne business ke liye Monthly ya Yearly plan select karein. Payment Razorpay AutoPay mandate approval ke saath hoga.';
 }
 function showPublicHome(){document.querySelectorAll('.public-legal').forEach(el=>el.classList.remove('active'));const home=document.getElementById('publicHomeContent');if(home)home.hidden=false;}
 function openBusinessLogin(){appEntryRequested=true;businessAuthEl('publicLanding').hidden=true;businessAuthEl('businessLoginGate').classList.remove('hidden');businessAuthEl('businessEmail').focus();}
@@ -274,33 +314,86 @@ businessAuthEl('publicGetStartedBtn').addEventListener('click',openBusinessLogin
 document.querySelectorAll('.public-plan-btn').forEach(button=>button.addEventListener('click',openBusinessLogin));
 document.querySelectorAll('.public-legal-link').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();const kind=link.dataset.legal;document.getElementById('publicHomeContent').hidden=true;document.querySelectorAll('.public-legal').forEach(el=>el.classList.toggle('active',el.id==='public'+kind[0].toUpperCase()+kind.slice(1)));document.getElementById('publicLanding').scrollTop=0;}));
 document.querySelectorAll('.public-back-home').forEach(button=>button.addEventListener('click',()=>{showPublicHome();document.getElementById('publicLanding').scrollTop=0;}));
+const TEST_ACCOUNT_EMAIL='mindmotivemoney@gmail.com';
+const TEST_ACCOUNT_MOBILE='9508030655';
+function normalizeMobile(value){return String(value||'').replace(/\\D/g,'').slice(-10);}
+function signupMessage(message){businessAuthEl('businessSignupMessage').textContent=message;}
+function openBusinessSignup(){
+  businessAuthEl('businessLoginGate').classList.add('hidden');
+  businessAuthEl('businessSignupGate').classList.remove('hidden');
+  businessAuthEl('signupEmail').value=businessAuthEl('businessEmail').value.trim();
+  businessAuthEl('signupBusinessName').value=businessAuthEl('businessName').value.trim();
+  businessAuthEl('signupMobile').value=businessAuthEl('businessMobile').value.trim();
+}
 businessAuthEl('businessLoginForm').addEventListener('submit',async event=>{
   event.preventDefault();
-  const email=businessAuthEl('businessEmail').value.trim();
+  const email=businessAuthEl('businessEmail').value.trim().toLowerCase();
   const password=businessAuthEl('businessPassword').value;
+  const businessName=businessAuthEl('businessName').value.trim();
+  const mobile=normalizeMobile(businessAuthEl('businessMobile').value);
+  if(mobile.length!==10){businessAuthMessage('10-digit mobile number bharein.');return;}
   try{
     businessAuthMessage('Logging in...');
     const {data,error}=await businessAuthClient.auth.signInWithPassword({email,password});
     if(error)throw error;
-    await checkBusinessAccess(data.user);
+    await checkBusinessAccess(data.user,businessName,mobile);
   }catch(error){businessAuthMessage(error.message||'Login failed.');}
 });
-businessAuthEl('businessSignupBtn').addEventListener('click',async()=>{
-  const email=businessAuthEl('businessEmail').value.trim();
-  const password=businessAuthEl('businessPassword').value;
-  const businessName=businessAuthEl('businessName').value.trim();
-  if(!businessName){businessAuthMessage('Business Name bharein.');return;}
-  if(!email||password.length<8){businessAuthMessage('Valid email aur kam se kam 8 characters ka password bharein.');return;}
+businessAuthEl('businessSignupBtn').addEventListener('click',openBusinessSignup);
+businessAuthEl('businessSignupBackBtn').addEventListener('click',()=>{
+  businessAuthEl('businessSignupGate').classList.add('hidden');
+  businessAuthEl('businessLoginGate').classList.remove('hidden');
+  signupMessage('');
+});
+businessAuthEl('businessSignupForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const ownerName=businessAuthEl('signupOwnerName').value.trim();
+  const mobile=normalizeMobile(businessAuthEl('signupMobile').value);
+  const businessName=businessAuthEl('signupBusinessName').value.trim();
+  const city=businessAuthEl('signupCity').value.trim();
+  const state=businessAuthEl('signupState').value.trim();
+  const email=businessAuthEl('signupEmail').value.trim().toLowerCase();
+  const password=businessAuthEl('signupPassword').value;
+  if(!ownerName||!businessName||!city||!state){signupMessage('Sabhi details bharein.');return;}
+  if(mobile.length!==10){signupMessage('Valid 10-digit mobile number bharein.');return;}
+  if(!email||password.length<8){signupMessage('Valid email aur minimum 8-character password bharein.');return;}
+  const profile={owner_name:ownerName,phone:mobile,business_name:businessName,city,state};
   try{
-    businessAuthMessage('Creating account...');
-    const {data,error}=await businessAuthClient.auth.signUp({email,password,options:{data:{business_name:businessName}}});
+    const createButton=businessAuthEl('businessCreateAccountBtn');
+    createButton.disabled=true;
+    signupMessage('Account create ho raha hai...');
+    if(email===TEST_ACCOUNT_EMAIL && mobile===TEST_ACCOUNT_MOBILE){
+      const existing=await businessAuthClient.auth.signInWithPassword({email,password});
+      if(!existing.error && existing.data.user){
+        const {data:duplicate}=await businessAuthClient.from('businesses').select('id').eq('owner_id',existing.data.user.id).ilike('business_name',businessName).eq('phone',mobile).maybeSingle();
+        if(duplicate)throw new Error('Is Business Name ka test account pehle se hai. Login karein ya alag Business Name dein.');
+        const {data:created,error:createError}=await businessAuthClient.from('businesses').insert({owner_id:existing.data.user.id,...profile}).select('id,business_name,phone').single();
+        if(createError)throw createError;
+        businessAuthEl('businessSignupGate').classList.add('hidden');
+        await checkBusinessAccess(existing.data.user,businessName,mobile,created);
+        return;
+      }
+      if(existing.error && !/invalid login credentials/i.test(existing.error.message||'')){
+        throw existing.error;
+      }
+    }
+    const {data,error}=await businessAuthClient.auth.signUp({email,password,options:{data:profile}});
     if(error)throw error;
     if(data.user && data.session){
-      await checkBusinessAccess(data.user);
+      const {data:created,error:createError}=await businessAuthClient.from('businesses').insert({owner_id:data.user.id,...profile}).select('id,business_name,phone').single();
+      if(createError)throw createError;
+      businessAuthEl('businessSignupGate').classList.add('hidden');
+      await checkBusinessAccess(data.user,businessName,mobile,created);
     }else{
-      businessAuthMessage('Account create ho gaya. Apne email inbox mein Supabase ka confirmation link kholein. Email verify hone ke baad isi email aur password se login karein.');
+      signupMessage('Account create ho gaya. Apne email inbox mein verification link kholein. Email confirm hone ke baad Business Login mein Business Name, Mobile, Email aur Password bhar kar login karein.');
+      businessAuthEl('businessLoginGate').classList.remove('hidden');
     }
-  }catch(error){businessAuthMessage(error.message||'Account create nahi hua.');}
+  }catch(error){
+    const message=String(error.message||'Account create nahi hua.');
+    signupMessage(/duplicate key|businesses_phone_unique_except_test/i.test(message)?'Yeh mobile number kisi doosre business account mein use ho raha hai. Sahi number enter karein.':message);
+  }finally{
+    businessAuthEl('businessCreateAccountBtn').disabled=false;
+  }
 });
 async function loadRazorpayCheckout(){
   if(window.Razorpay)return;

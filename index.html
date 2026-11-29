@@ -167,6 +167,7 @@ html,body{overflow:hidden}
     <label for="businessPassword">Password</label>
     <input id="businessPassword" type="password" autocomplete="current-password" placeholder="Password (minimum 8 characters)" minlength="8" required>
     <button type="submit" id="businessLoginBtn">Login</button>
+    <button type="button" id="forgotPasswordBtn" style="margin-top:8px;background:transparent;color:#ffd700;border:1px solid #ffffff33">Forgot Password?</button>
     <button type="button" id="businessBackToWebsiteBtn" style="margin-top:8px;background:#ffffff20;color:#fff;border:1px solid #ffffff55" onclick="appEntryRequested=false;showBusinessLogin()">Back to website</button>
     <button type="button" id="businessSignupBtn">Create Account</button>
     <p class="hint" id="businessAuthMessage" role="status"></p>
@@ -236,9 +237,31 @@ html,body{overflow:hidden}
 <div class="overlay hidden" id="paymentGate"><form class="form-card pay-card" id="paymentForm"><h2>Welcome 🎉</h2><img class="qr-image" id="paymentQrImage" alt="Shop payment QR code" hidden><p class="hint" id="paymentQrPlaceholder">Shop ka payment QR abhi upload nahi hua hai. Business owner Settings se QR upload karein.</p><label for="payName">Customer Name</label><input id="payName" required maxlength="80" autocomplete="name" placeholder="Enter customer name"><label for="payPhone">Customer Phone Number</label><input id="payPhone" required type="tel" inputmode="numeric" pattern="[0-9]{10}" minlength="10" maxlength="10" placeholder="10-digit mobile number"><button class="btn" id="paidBtn" type="button">I Have Paid ₹200</button><div class="code-area" id="codeArea" hidden><label for="enterpriseCode">Enterprise Code</label><input id="enterpriseCode" autocomplete="off" placeholder="Enter code received from shop"><button class="btn" id="unlockOfferBtn" type="button">Unlock Offer 🎁</button></div><p class="hint">QR scan karke ₹200 payment karein. Payment confirm karne ke baad shop owner code WhatsApp par bhejega.</p></form></div>
 
 <div class="overlay hidden" id="overlay"><form class="form-card" id="leadForm"><img class="logo form-logo business-logo" alt="Business logo"><h2>🎁 Unlock Your Discount</h2><label for="name">Your Name</label><input id="name" name="name" required autocomplete="name" maxlength="80" placeholder="Enter your name"><label for="phone">Phone Number</label><input id="phone" name="phone" type="tel" required inputmode="numeric" autocomplete="tel-national" pattern="[0-9]{10}" minlength="10" maxlength="10" title="Enter exactly 10 digits" placeholder="10-digit mobile number"><label for="product">Product Name</label><input id="product" name="product" list="productSuggestions" required maxlength="100" placeholder="Select/type product name"><datalist id="productSuggestions"></datalist><label for="price">Product Price (₹)</label><input id="price" name="price" type="number" required min="1" max="100000000" step="0.01" placeholder="Enter product price"><button class="btn" type="submit">Unlock Offers 🎁</button><p class="hint">Game opens directly. One entry per product and phone every hour on this browser.</p></form></div>
+<div class="overlay hidden" id="forgotPasswordGate" style="z-index:400">
+  <form class="form-card" id="forgotPasswordForm">
+    <h2>Forgot Password</h2>
+    <p class="hint">Apne registered Email ID par password reset link mangwayein.</p>
+    <label for="forgotPasswordEmail">Email ID</label>
+    <input id="forgotPasswordEmail" type="email" autocomplete="email" placeholder="Enter registered email" required>
+    <button type="submit" id="sendResetLinkBtn">Send Reset Link</button>
+    <button type="button" id="forgotPasswordBackBtn" style="margin-top:8px;background:#ffffff20;color:#fff;border:1px solid #ffffff55">Back to Login</button>
+    <p class="hint" id="forgotPasswordMessage" role="status"></p>
+  </form>
+</div>
+<div class="overlay hidden" id="resetPasswordGate" style="z-index:410">
+  <form class="form-card" id="resetPasswordForm">
+    <h2>Set New Password</h2>
+    <label for="newPassword">New Password</label>
+    <input id="newPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Minimum 8 characters" required>
+    <label for="confirmNewPassword">Confirm New Password</label>
+    <input id="confirmNewPassword" type="password" autocomplete="new-password" minlength="8" placeholder="Re-enter new password" required>
+    <button type="submit" id="saveNewPasswordBtn">Update Password</button>
+    <p class="hint" id="resetPasswordMessage" role="status"></p>
+  </form>
+</div>
 
 <script>
-/* Business authentication + subscription access. Public landing page is visible before login. */
+/* Business authentication + subscription access. Public landing page is visible before login. Public landing page is visible before login. */
 const BUSINESS_SUPABASE_URL='https://weoaltycrfcnqwncpgvf.supabase.co';
 const BUSINESS_SUPABASE_KEY='sb_publishable_0A225rp9Cwf596PnaEWVZA_zFvRXR2m';
 const businessAuthClient=window.supabase.createClient(BUSINESS_SUPABASE_URL,BUSINESS_SUPABASE_KEY);
@@ -347,6 +370,66 @@ function openBusinessSignup(){
   businessAuthEl('signupBusinessName').value=businessAuthEl('businessName').value.trim();
   businessAuthEl('signupMobile').value=businessAuthEl('businessMobile').value.trim();
 }
+let passwordRecoveryActive=false;
+businessAuthClient.auth.onAuthStateChange((event,session)=>{
+  if(event==='PASSWORD_RECOVERY'){
+    passwordRecoveryActive=true;
+    businessAuthEl('publicLanding').hidden=true;
+    businessAuthEl('businessLoginGate').classList.add('hidden');
+    businessAuthEl('businessSignupGate').classList.add('hidden');
+    businessAuthEl('forgotPasswordGate').classList.add('hidden');
+    businessAuthEl('resetPasswordGate').classList.remove('hidden');
+    businessAuthEl('resetPasswordMessage').textContent='Naya password set karein.';
+  }
+});
+businessAuthEl('forgotPasswordBtn').addEventListener('click',()=>{
+  const email=businessAuthEl('businessEmail').value.trim().toLowerCase();
+  businessAuthEl('forgotPasswordEmail').value=email;
+  businessAuthEl('forgotPasswordMessage').textContent='';
+  businessAuthEl('businessLoginGate').classList.add('hidden');
+  businessAuthEl('forgotPasswordGate').classList.remove('hidden');
+});
+businessAuthEl('forgotPasswordBackBtn').addEventListener('click',()=>{
+  businessAuthEl('forgotPasswordGate').classList.add('hidden');
+  businessAuthEl('businessLoginGate').classList.remove('hidden');
+});
+businessAuthEl('forgotPasswordForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const email=businessAuthEl('forgotPasswordEmail').value.trim().toLowerCase();
+  const button=businessAuthEl('sendResetLinkBtn');
+  if(!email){businessAuthEl('forgotPasswordMessage').textContent='Registered Email ID enter karein.';return;}
+  button.disabled=true;button.textContent='Sending...';
+  try{
+    const redirectTo=window.location.origin+window.location.pathname;
+    const {error}=await businessAuthClient.auth.resetPasswordForEmail(email,{redirectTo});
+    if(error)throw error;
+    businessAuthEl('forgotPasswordMessage').textContent='Agar is Email ID par account hai, to password reset link bhej diya gaya hai. Inbox aur Spam folder check karein.';
+  }catch(error){
+    businessAuthEl('forgotPasswordMessage').textContent=error.message||'Reset link send nahi ho paya. Thodi der baad dobara try karein.';
+  }finally{button.disabled=false;button.textContent='Send Reset Link';}
+});
+businessAuthEl('resetPasswordForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const password=businessAuthEl('newPassword').value;
+  const confirm=businessAuthEl('confirmNewPassword').value;
+  const button=businessAuthEl('saveNewPasswordBtn');
+  if(password.length<8){businessAuthEl('resetPasswordMessage').textContent='Password kam se kam 8 characters ka hona chahiye.';return;}
+  if(password!==confirm){businessAuthEl('resetPasswordMessage').textContent='Dono password match nahi kar rahe.';return;}
+  button.disabled=true;button.textContent='Updating...';
+  try{
+    if(!passwordRecoveryActive)throw new Error('Reset link invalid ya expire ho gaya. Naya reset link mangwayein.');
+    const {error}=await businessAuthClient.auth.updateUser({password});
+    if(error)throw error;
+    passwordRecoveryActive=false;
+    await businessAuthClient.auth.signOut();
+    businessAuthEl('resetPasswordGate').classList.add('hidden');
+    businessAuthEl('businessLoginGate').classList.remove('hidden');
+    businessAuthEl('businessPassword').value='';
+    businessAuthMessage('Password successfully update ho gaya. Ab naye password se login karein.');
+  }catch(error){
+    businessAuthEl('resetPasswordMessage').textContent=error.message||'Password update nahi ho paya.';
+  }finally{button.disabled=false;button.textContent='Update Password';}
+});
 businessAuthEl('businessLoginForm').addEventListener('submit',async event=>{
   event.preventDefault();
   const email=businessAuthEl('businessEmail').value.trim().toLowerCase();

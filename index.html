@@ -246,7 +246,7 @@ let currentBusinessId=null;
 const businessAuthEl=id=>document.getElementById(id);
 function businessAuthMessage(message){businessAuthEl('businessAuthMessage').textContent=message;}
 let appEntryRequested=false;
-function showBusinessLogin(){if(typeof applyBusinessLogo==='function')applyBusinessLogo(null);businessAuthEl('subscriptionRequiredGate').classList.add('hidden');businessAuthEl('paymentGate').classList.add('hidden');businessAuthEl('overlay').classList.add('hidden');businessAuthEl('game').classList.remove('active');if(appEntryRequested){businessAuthEl('publicLanding').hidden=true;businessAuthEl('businessLoginGate').classList.remove('hidden');}else{businessAuthEl('businessLoginGate').classList.add('hidden');businessAuthEl('publicLanding').hidden=false;showPublicHome();}}
+function showBusinessLogin(){if(typeof applyBusinessLogo==='function')applyBusinessLogo(null);businessAuthEl('subscriptionRequiredGate').classList.add('hidden');businessAuthEl('businessSignupGate').classList.add('hidden');businessAuthEl('paymentGate').classList.add('hidden');businessAuthEl('overlay').classList.add('hidden');businessAuthEl('game').classList.remove('active');if(appEntryRequested){businessAuthEl('publicLanding').hidden=true;businessAuthEl('businessLoginGate').classList.remove('hidden');}else{businessAuthEl('businessLoginGate').classList.add('hidden');businessAuthEl('publicLanding').hidden=false;showPublicHome();}}
 function enterExistingApp(){businessAuthEl('publicLanding').hidden=true;businessAuthEl('businessLoginGate').classList.add('hidden');businessAuthEl('subscriptionRequiredGate').classList.add('hidden');businessAuthEl('paymentGate').classList.add('hidden');businessAuthEl('offerChoicePage').classList.add('hidden');businessAuthEl('overlay').classList.remove('hidden');document.body.classList.add('customer-open');$('backBtn').style.display='flex';$('menuBtn').style.display='flex';}
 let subscriptionExpiryTimer=null;
 let currentBusinessLogin={businessName:'',mobile:''};
@@ -364,18 +364,14 @@ businessAuthEl('businessSignupForm').addEventListener('submit',async event=>{
     signupMessage('Account create ho raha hai...');
     if(email===TEST_ACCOUNT_EMAIL && mobile===TEST_ACCOUNT_MOBILE){
       const existing=await businessAuthClient.auth.signInWithPassword({email,password});
-      if(!existing.error && existing.data.user){
-        const {data:duplicate}=await businessAuthClient.from('businesses').select('id').eq('owner_id',existing.data.user.id).ilike('business_name',businessName).eq('phone',mobile).maybeSingle();
-        if(duplicate)throw new Error('Is Business Name ka test account pehle se hai. Login karein ya alag Business Name dein.');
-        const {data:created,error:createError}=await businessAuthClient.from('businesses').insert({owner_id:existing.data.user.id,...profile}).select('id,business_name,phone').single();
-        if(createError)throw createError;
-        businessAuthEl('businessSignupGate').classList.add('hidden');
-        await checkBusinessAccess(existing.data.user,businessName,mobile,created);
-        return;
-      }
-      if(existing.error && !/invalid login credentials/i.test(existing.error.message||'')){
-        throw existing.error;
-      }
+      if(existing.error)throw new Error('Test Email pehle se registered hai. Naya test business banane ke liye isi Test Email ka existing password use karein. Password yaad nahi hai to pehle password reset karein.');
+      const {data:duplicate}=await businessAuthClient.from('businesses').select('id').eq('owner_id',existing.data.user.id).ilike('business_name',businessName).eq('phone',mobile).maybeSingle();
+      if(duplicate)throw new Error('Is Business Name ka test account pehle se hai. Login karein ya alag Business Name dein.');
+      const {data:created,error:createError}=await businessAuthClient.from('businesses').insert({owner_id:existing.data.user.id,...profile}).select('id,business_name,phone').single();
+      if(createError)throw createError;
+      businessAuthEl('businessSignupGate').classList.add('hidden');
+      await checkBusinessAccess(existing.data.user,businessName,mobile,created);
+      return;
     }
     const {data,error}=await businessAuthClient.auth.signUp({email,password,options:{data:profile}});
     if(error)throw error;
@@ -385,8 +381,11 @@ businessAuthEl('businessSignupForm').addEventListener('submit',async event=>{
       businessAuthEl('businessSignupGate').classList.add('hidden');
       await checkBusinessAccess(data.user,businessName,mobile,created);
     }else{
-      signupMessage('Account create ho gaya. Apne email inbox mein verification link kholein. Email confirm hone ke baad Business Login mein Business Name, Mobile, Email aur Password bhar kar login karein.');
-      businessAuthEl('businessLoginGate').classList.remove('hidden');
+      businessAuthEl('businessName').value=businessName;
+      businessAuthEl('businessMobile').value=mobile;
+      businessAuthEl('businessEmail').value=email;
+      businessAuthEl('businessPassword').value=password;
+      signupMessage('Account create ho gaya. Apne email inbox mein verification link kholein. Email confirm hone ke baad Back to Login dabakar isi Business Name, Mobile, Email aur Password se login karein.');
     }
   }catch(error){
     const message=String(error.message||'Account create nahi hua.');

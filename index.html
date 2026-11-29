@@ -201,7 +201,7 @@ html,body{overflow:hidden}
     <p id="subscriptionMessage">Choose a plan to activate your business account.</p>
     <button type="button" id="subscribeMonthlyBtn">Monthly AutoPay · ₹499 first month, then ₹999/month</button>
     <button type="button" id="subscribeYearlyBtn">Yearly AutoPay · ₹9,999/year</button>
-    <p class="hint">Monthly: ₹499 introductory payment today, then ₹999 automatically every month from the next billing date. Yearly: ₹9,999 today and automatically every year. AutoPay mandate approval is required.</p>
+    <p class="hint" id="subscriptionPricingHint">Monthly: ₹499 first month, then ₹999 automatically every month. Yearly: ₹9,999 every year. UPI AutoPay mandate approval is required.</p>
     <p class="hint" id="subscriptionPaymentMessage" role="status"></p>
     <div style="margin-top:14px;padding-top:12px;border-top:1px solid #ffffff33;text-align:left">
       <p class="hint" style="margin:0 0 8px">Payment successful but access did not activate? Verify that same payment here. Do not pay again.</p>
@@ -305,8 +305,29 @@ async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='
   }
   businessAuthEl('businessLoginGate').classList.add('hidden');
   businessAuthEl('businessSignupGate').classList.add('hidden');
+  await updateSubscriptionPricing();
   businessAuthEl('subscriptionRequiredGate').classList.remove('hidden');
   businessAuthEl('subscriptionMessage').textContent='Apne business ke liye Monthly ya Yearly plan select karein. Payment Razorpay AutoPay mandate approval ke saath hoga.';
+}
+async function updateSubscriptionPricing(){
+  try{
+    const session=await getFreshBusinessSession();
+    const mode=new URLSearchParams(window.location.search).get('payment_mode')==='test'?'test':'live';
+    const response=await fetch(BUSINESS_SUPABASE_URL+'/functions/v1/subscription-payments',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','apikey':BUSINESS_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token,'x-payment-mode':mode},
+      body:JSON.stringify({action:'get_subscription_pricing',business_id:currentBusinessId})
+    });
+    const pricing=await response.json();
+    if(!response.ok)throw new Error(pricing.error||'Pricing details unavailable');
+    const monthlyButton=businessAuthEl('subscribeMonthlyBtn');
+    monthlyButton.textContent=pricing.monthly_first_amount===499?'Monthly AutoPay · ₹499 first month, then ₹999/month':'Monthly AutoPay · ₹999/month';
+    businessAuthEl('subscriptionPricingHint').textContent=pricing.monthly_first_amount===499
+      ?'Monthly: ₹499 first payment today, then ₹999 automatically every month. Yearly: ₹9,999 today and automatically every year. UPI AutoPay mandate approval is required.'
+      :'Monthly: ₹999 today and automatically every month. Your introductory ₹499 price has already been used. Yearly: ₹9,999 today and automatically every year. UPI AutoPay mandate approval is required.';
+  }catch(error){
+    businessAuthEl('subscriptionPricingHint').textContent='Monthly: first eligible subscription ₹499, then ₹999/month. If the ₹499 introductory price was used before, ₹999/month applies. Yearly: ₹9,999/year. UPI AutoPay mandate approval is required.';
+  }
 }
 function showPublicHome(){document.querySelectorAll('.public-legal').forEach(el=>el.classList.remove('active'));const home=document.getElementById('publicHomeContent');if(home)home.hidden=false;}
 function openBusinessLogin(){appEntryRequested=true;businessAuthEl('publicLanding').hidden=true;businessAuthEl('businessLoginGate').classList.remove('hidden');businessAuthEl('businessEmail').focus();}
@@ -428,7 +449,7 @@ async function startSaasSubscription(plan){
     const token=activeSession.access_token;
     const endpoint=BUSINESS_SUPABASE_URL+'/functions/v1/subscription-payments';
     const headers={'Content-Type':'application/json','apikey':BUSINESS_SUPABASE_KEY,'Authorization':'Bearer '+token,'x-payment-mode':subscriptionPaymentMode};
-    const createResponse=await fetch(endpoint,{method:'POST',headers,body:JSON.stringify({action:'create_autopay_subscription',plan})});
+    const createResponse=await fetch(endpoint,{method:'POST',headers,body:JSON.stringify({action:'create_autopay_subscription',plan,business_id:currentBusinessId})});
     const subscription=await createResponse.json();
     if(!createResponse.ok)throw new Error(subscription.error||'AutoPay Subscription create nahi hui.');
     await loadRazorpayCheckout();
@@ -447,6 +468,7 @@ async function startSaasSubscription(plan){
           const verifyHeaders={...headers,Authorization:'Bearer '+verifySession.access_token};
           const verifyResponse=await fetch(endpoint,{method:'POST',headers:verifyHeaders,body:JSON.stringify({
             action:'verify_autopay_subscription',
+            business_id:currentBusinessId,
             razorpay_subscription_id:response.razorpay_subscription_id,
             razorpay_payment_id:response.razorpay_payment_id,
             razorpay_signature:response.razorpay_signature
@@ -487,7 +509,7 @@ businessAuthEl('recoverPreviousPaymentBtn').addEventListener('click',async()=>{
         'Authorization':'Bearer '+session.access_token,
         'x-payment-mode':mode
       },
-      body:JSON.stringify({action:'recover_autopay_activation',razorpay_payment_id:paymentId})
+      body:JSON.stringify({action:'recover_autopay_activation',business_id:currentBusinessId,razorpay_payment_id:paymentId})
     });
     const result=await response.json();
     if(!response.ok)throw new Error(result.error||'Payment recovery verify nahi ho paya.');
@@ -498,6 +520,7 @@ businessAuthEl('recoverPreviousPaymentBtn').addEventListener('click',async()=>{
   }finally{button.disabled=false;}
 });
 businessAuthEl('subscriptionLogoutBtn').addEventListener('click',async()=>{
+  try{localStorage.removeItem('spinwin_business_identity');}catch(_){}
   await businessAuthClient.auth.signOut();
   businessAuthEl('subscriptionRequiredGate').classList.add('hidden');
   showBusinessLogin();

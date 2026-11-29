@@ -317,21 +317,32 @@ async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='
     const remaining=Math.max(0,new Date(activeSubscription.expires_at).getTime()-Date.now());
     subscriptionExpiryTimer=setTimeout(async()=>{
       try{
-        const {data:sessionData}=await businessAuthClient.auth.getSession();
-        if(sessionData.session?.user)await checkBusinessAccess(verifySession.user,currentBusinessLogin.businessName,currentBusinessLogin.mobile);
+        const {data:sessionData,error:sessionError}=await businessAuthClient.auth.getSession();
+        if(sessionError)throw sessionError;
+        if(sessionData.session?.user){
+          await checkBusinessAccess(sessionData.session.user,currentBusinessLogin.businessName,currentBusinessLogin.mobile);
+        }else{
+          businessAuthEl('overlay').classList.add('hidden');
+          businessAuthEl('subscriptionRequiredGate').classList.add('hidden');
+          businessAuthEl('businessLoginGate').classList.remove('hidden');
+        }
       }catch(error){
-        businessAuthEl('subscriptionRequiredGate').classList.remove('hidden');
+        console.error('Subscription expiry recheck failed:',error);
         businessAuthEl('overlay').classList.add('hidden');
-        businessAuthEl('subscriptionMessage').textContent='Subscription status check nahi ho paya. Internet check karke dobara login karein.';
+        businessAuthEl('paymentGate').classList.add('hidden');
+        businessAuthEl('subscriptionRequiredGate').classList.remove('hidden');
+        businessAuthEl('subscriptionMessage').textContent='Subscription verify nahi ho paya. App access temporarily blocked hai. Internet check karke Refresh/Login karein.';
       }
     },Math.min(remaining+1000,2147480000));
     enterExistingApp();return;
   }
   businessAuthEl('businessLoginGate').classList.add('hidden');
   businessAuthEl('businessSignupGate').classList.add('hidden');
-  await updateSubscriptionPricing();
+  businessAuthEl('overlay').classList.add('hidden');
+  businessAuthEl('paymentGate').classList.add('hidden');
   businessAuthEl('subscriptionRequiredGate').classList.remove('hidden');
-  businessAuthEl('subscriptionMessage').textContent='Apne business ke liye Monthly ya Yearly plan select karein. Payment Razorpay AutoPay mandate approval ke saath hoga.';
+  businessAuthEl('subscriptionMessage').textContent='Aapki subscription expire ho gayi hai ya active nahi hai. App use karne ke liye Monthly ya Yearly plan renew karein.';
+  await updateSubscriptionPricing();
 }
 async function updateSubscriptionPricing(){
   try{

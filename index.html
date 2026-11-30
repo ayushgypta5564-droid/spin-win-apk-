@@ -367,10 +367,18 @@ async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='
   businessAuthEl('subscriptionMessage').textContent='Aapki subscription expire ho gayi hai ya active nahi hai. App use karne ke liye Monthly ya Yearly plan renew karein.';
   await updateSubscriptionPricing();
 }
+function getSubscriptionPaymentMode(){
+  const requestedMode=new URLSearchParams(window.location.search).get('payment_mode');
+  const host=window.location.hostname.toLowerCase();
+  // This dedicated Vercel preview hostname is reserved for Test Mode.
+  // The production hostname remains Live Mode unless explicitly overridden for diagnostics.
+  const isDedicatedPreview=host.endsWith('-anshugupta5564-3784.vercel.app');
+  return requestedMode==='test'||isDedicatedPreview?'test':'live';
+}
 async function updateSubscriptionPricing(){
   try{
     const session=await getFreshBusinessSession();
-    const mode=new URLSearchParams(window.location.search).get('payment_mode')==='test'?'test':'live';
+    const mode=getSubscriptionPaymentMode();
     const response=await fetch(BUSINESS_SUPABASE_URL+'/functions/v1/subscription-payments',{
       method:'POST',
       headers:{'Content-Type':'application/json','apikey':BUSINESS_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token,'x-payment-mode':mode},
@@ -574,7 +582,7 @@ async function getFreshBusinessSession(){
   return session;
 }
 async function startSaasSubscription(plan){
-  const subscriptionPaymentMode=new URLSearchParams(window.location.search).get('payment_mode')==='test'?'test':'live';
+  const subscriptionPaymentMode=getSubscriptionPaymentMode();
   const message=businessAuthEl('subscriptionPaymentMessage');
   const monthly=plan==='monthly';
   const button=businessAuthEl(monthly?'subscribeMonthlyBtn':'subscribeYearlyBtn');
@@ -636,7 +644,7 @@ businessAuthEl('recoverPreviousPaymentBtn').addEventListener('click',async()=>{
   message.textContent='Razorpay se payment verify ho raha hai. Dobara payment nahi hoga...';
   try{
     const session=await getFreshBusinessSession();
-    const mode=new URLSearchParams(window.location.search).get('payment_mode')==='test'?'test':'live';
+    const mode=getSubscriptionPaymentMode();
     const response=await fetch(BUSINESS_SUPABASE_URL+'/functions/v1/subscription-payments',{
       method:'POST',
       headers:{

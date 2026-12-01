@@ -345,7 +345,7 @@ async function startSaasSubscription(plan){
       subscription_id:subscription.subscription_id,
       name:subscription.business_name||'Spin & Win',
       description:subscription.description,
-      prefill:{email:activeSession.user.email||''},
+      prefill:{name:subscription.prefill?.name||'',email:subscription.prefill?.email||activeSession.user.email||'',contact:subscription.prefill?.contact||''},
       theme:{color:'#FFD700'},
       handler:async function(response){
         try{

@@ -16,20 +16,25 @@ const URL='https://weoaltycrfcnqwncpgvf.supabase.co';
 const KEY='sb_publishable_0A225rp9Cwf596PnaEWVZA_zFvRXR2m';
 const $=id=>document.getElementById(id);
 const allowed=['anshukumar94074@gmail.com'];
-let sb=null;
+let accessToken=null,loggedEmail=null;
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function say(msg){$('loginMsg').textContent=msg;}
 function dt(v){return v?new Date(v).toLocaleString():'—'}
+async function api(path,options={}) {
+ const headers={'apikey':KEY,'Content-Type':'application/json',...(options.headers||{})};
+ if(accessToken)headers.Authorization='Bearer '+accessToken;
+ const res=await fetch(URL+path,{...options,headers});
+ const body=await res.json().catch(()=>({}));
+ if(!res.ok)throw new Error(body.msg||body.message||body.error_description||body.error||('HTTP '+res.status));
+ return body;
+}
 async function load(){
- if(!sb)throw new Error('Secure login library is not loaded. Check your internet connection and reload.');
- const {data:{session}}=await sb.auth.getSession();
- if(!session){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');$('logout').classList.add('hidden');$('refresh').classList.add('hidden');return;}
- const email=(session.user.email||'').toLowerCase();
- if(!allowed.includes(email)){await sb.auth.signOut();say('Admin access denied for '+email+'. Use the authorized administrator account.');$('login').classList.remove('hidden');return;}
- $('who').textContent=email;$('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('logout').classList.remove('hidden');$('refresh').classList.remove('hidden');
+ if(!accessToken){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');$('logout').classList.add('hidden');$('refresh').classList.add('hidden');return;}
+ if(!allowed.includes((loggedEmail||'').toLowerCase()))throw new Error('This account is not authorized for admin access.');
+ $('who').textContent=loggedEmail;$('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('logout').classList.remove('hidden');$('refresh').classList.remove('hidden');
  $('metrics').innerHTML='<div class="muted">Loading secure diagnostics…</div>';
- const {data,error}=await sb.functions.invoke('subscription-payments',{body:{action:'get_webhook_admin_data'}});
- if(error||!data?.success){$('metrics').innerHTML='<div class="bad">Could not load diagnostics: '+esc(error?.message||data?.error||'Unknown error')+'</div>';return;}
+ const data=await api('/functions/v1/subscription-payments',{method:'POST',body:JSON.stringify({action:'get_webhook_admin_data'})});
+ if(!data?.success)throw new Error(data?.error||'Admin data request failed');
  const events=data.events||[],health=data.health||[],subs=data.autopay||[];
  const count=k=>events.filter(e=>e.processing_status===k).length;
  $('metrics').innerHTML=[['Events loaded',events.length,''],['Processed',count('processed'),'ok'],['Pending',count('received'),'warn'],['Failed',count('failed'),'bad'],['Subscriptions',subs.length,''],['Health groups',health.length,''],['Test mandates',subs.filter(x=>x.payment_mode==='test').length,''],['Live mandates',subs.filter(x=>x.payment_mode==='live').length,'']].map(x=>'<div class="metric"><span class="muted">'+x[0]+'</span><b class="'+x[2]+'">'+x[1]+'</b></div>').join('');
@@ -38,46 +43,21 @@ async function load(){
  $('updated').textContent='Updated '+new Date().toLocaleTimeString();
 }
 $('loginBtn').addEventListener('click',async()=>{
- const btn=$('loginBtn');btn.disabled=true;say('Connecting to secure login…');
+ const btn=$('loginBtn');btn.disabled=true;say('Connecting directly to Supabase Auth…');
  try{
-  if(!sb)throw new Error('Secure login library did not load. Reload the page or check internet connection.');
-  const email=$('email').value.trim();const password=$('password').value;
+  const email=$('email').value.trim(),password=$('password').value;
   if(!email||!password)throw new Error('Enter both email and password.');
-  say('Checking email and password…');
-  const {data,error}=await sb.auth.signInWithPassword({email,password});
-  if(error)throw error;
-  if(!data?.session)throw new Error('Login did not return a session.');
-  say('Login successful. Loading dashboard…');
+  const auth=await api('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})});
+  if(!auth.access_token||!auth.user)throw new Error('Supabase Auth did not return an access token.');
+  loggedEmail=(auth.user.email||email).toLowerCase();
+  if(!allowed.includes(loggedEmail)){accessToken=null;throw new Error('Admin access denied for '+loggedEmail+'.');}
+  accessToken=auth.access_token;
+  say('Login successful. Loading admin diagnostics…');
   await load();
- }catch(err){say('Login error: '+(err?.message||String(err)));}finally{btn.disabled=false;}
+ }catch(err){accessToken=null;$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');say('Login error: '+(err?.message||String(err)));}finally{btn.disabled=false;}
 });
 $('refresh').onclick=()=>load().catch(e=>say('Refresh error: '+e.message));
-$('logout').onclick=async()=>{try{await sb.auth.signOut();await load();}catch(e){say('Logout error: '+e.message);}};
+$('logout').onclick=()=>{accessToken=null;loggedEmail=null;$('who').textContent='';$('dashboard').classList.add('hidden');$('login').classList.remove('hidden');$('logout').classList.add('hidden');$('refresh').classList.add('hidden');say('Signed out.');};
 window.addEventListener('error',e=>say('Page error: '+(e.message||'Unknown JavaScript error')));
-async function init(){
- say('Loading secure login…');
- if(!window.supabase){
-  const sources=[
-   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js',
-   'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'
-  ];
-  let loaded=false,lastError=null;
-  for(const url of sources){
-   try{
-    await new Promise((resolve,reject)=>{
-     const sc=document.createElement('script');sc.src=url;sc.async=true;
-     sc.onload=()=>window.supabase?resolve():reject(new Error('SDK loaded but global supabase object is missing'));
-     sc.onerror=()=>reject(new Error('Could not load '+url));
-     document.head.appendChild(sc);
-    });
-    if(window.supabase){loaded=true;break;}
-   }catch(e){lastError=e;}
-  }
-  if(!loaded)throw new Error('Supabase SDK could not load from either CDN. '+(lastError?.message||'Check network access.'));
- }
- sb=window.supabase.createClient(URL,KEY);
- say('Secure login ready. Enter your admin credentials.');
- await load();
-}
-init().catch(e=>say('Startup error: '+(e?.message||String(e))));
+say('Admin login ready. Sign in to connect directly to Supabase.');
 </script></body></html>

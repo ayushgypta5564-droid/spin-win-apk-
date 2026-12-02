@@ -34,7 +34,7 @@ async function load(){
  $('autopay').innerHTML=subs.map(s=>'<tr><td>'+esc(s.razorpay_subscription_id)+'</td><td>'+esc(s.business_id)+'</td><td>'+esc(s.plan)+'</td><td>'+esc(s.payment_mode)+'</td><td>'+esc(s.razorpay_status)+'</td><td>'+esc(s.paid_count)+' / '+esc(s.total_count)+'</td><td>'+esc(s.last_payment_id)+'</td><td>'+esc(dt(s.next_charge_at))+'</td></tr>').join('')||'<tr><td colspan="8">No subscriptions.</td></tr>';
  $('updated').textContent='Updated '+new Date().toLocaleTimeString();
 }
-$('loginBtn').onclick=async()=>{ $('loginMsg').textContent='Signing in…';const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error){$('loginMsg').textContent=error.message;return;}await load();};
+$('loginBtn').onclick=async()=>{const btn=$('loginBtn');btn.disabled=true;$('loginMsg').textContent='Signing in…';try{const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;if(!data?.session)throw new Error('Login did not return a session. Please try again.');await load();}catch(err){$('loginMsg').textContent=err?.message||'Sign-in failed. Please check email and password.';}finally{btn.disabled=false;}};
 $('refresh').onclick=load;$('logout').onclick=async()=>{await sb.auth.signOut();await load();};
-sb.auth.onAuthStateChange(()=>{load()});load();
+load().catch(err=>{$('loginMsg').textContent='Dashboard startup error: '+(err?.message||String(err));});
 </script></body></html>

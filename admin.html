@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#180d2b"><title>Spin & Win Admin Monitor</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#180d2b"><title>Spin & Win Admin Monitor</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#10091d;color:#f7f2ff;font:14px system-ui,Arial,sans-serif}.wrap{max-width:1100px;margin:auto;padding:22px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.brand{font-size:22px;font-weight:800;color:#ffd700}.muted{color:#a99eb8}.panel{background:#1e1530;border:1px solid #49365e;border-radius:14px;padding:16px;margin:14px 0}.login{max-width:420px;margin:12vh auto}input,button{font:inherit;border-radius:9px;padding:12px;border:1px solid #57466b}input{width:100%;background:#120c20;color:white;margin:7px 0}button{background:#ffd700;color:#1b1230;font-weight:700;cursor:pointer;border:0}button.secondary{background:#39294e;color:#fff}button:disabled{opacity:.5}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.metric{background:#281d3b;border-radius:10px;padding:13px}.metric b{font-size:24px;display:block}.ok{color:#65e6a4}.warn{color:#ffd36b}.bad{color:#ff8585}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:780px}th,td{text-align:left;padding:10px;border-bottom:1px solid #40304f;white-space:nowrap}th{color:#c7b8d9;font-size:12px}pre{white-space:pre-wrap;word-break:break-word;color:#d6cbe4}.hidden{display:none!important}.status{font-size:12px;padding:4px 8px;border-radius:20px;background:#352747}.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}@media(max-width:650px){.wrap{padding:14px}.grid{grid-template-columns:repeat(2,1fr)}.metric b{font-size:20px}}
 </style></head><body><main class="wrap">
@@ -57,7 +57,23 @@ window.addEventListener('error',e=>say('Page error: '+(e.message||'Unknown JavaS
 async function init(){
  say('Loading secure login…');
  if(!window.supabase){
-  await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';sc.onload=resolve;sc.onerror=()=>reject(new Error('Could not load Supabase login library from CDN. Check internet/data saver or reload.'));document.head.appendChild(sc);});
+  const sources=[
+   'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js',
+   'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'
+  ];
+  let loaded=false,lastError=null;
+  for(const url of sources){
+   try{
+    await new Promise((resolve,reject)=>{
+     const sc=document.createElement('script');sc.src=url;sc.async=true;
+     sc.onload=()=>window.supabase?resolve():reject(new Error('SDK loaded but global supabase object is missing'));
+     sc.onerror=()=>reject(new Error('Could not load '+url));
+     document.head.appendChild(sc);
+    });
+    if(window.supabase){loaded=true;break;}
+   }catch(e){lastError=e;}
+  }
+  if(!loaded)throw new Error('Supabase SDK could not load from either CDN. '+(lastError?.message||'Check network access.'));
  }
  sb=window.supabase.createClient(URL,KEY);
  say('Secure login ready. Enter your admin credentials.');

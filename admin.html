@@ -14,27 +14,54 @@
 <script>
 const URL='https://weoaltycrfcnqwncpgvf.supabase.co';
 const KEY='sb_publishable_0A225rp9Cwf596PnaEWVZA_zFvRXR2m';
-const sb=window.supabase.createClient(URL,KEY);
 const $=id=>document.getElementById(id);
 const allowed=['anshukumar94074@gmail.com'];
+let sb=null;
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function say(msg){$('loginMsg').textContent=msg;}
 function dt(v){return v?new Date(v).toLocaleString():'—'}
 async function load(){
+ if(!sb)throw new Error('Secure login library is not loaded. Check your internet connection and reload.');
  const {data:{session}}=await sb.auth.getSession();
  if(!session){$('login').classList.remove('hidden');$('dashboard').classList.add('hidden');$('logout').classList.add('hidden');$('refresh').classList.add('hidden');return;}
  const email=(session.user.email||'').toLowerCase();
- if(!allowed.includes(email)){await sb.auth.signOut();$('loginMsg').textContent='This account is not authorized for admin access.';$('login').classList.remove('hidden');return;}
+ if(!allowed.includes(email)){await sb.auth.signOut();say('Admin access denied for '+email+'. Use the authorized administrator account.');$('login').classList.remove('hidden');return;}
  $('who').textContent=email;$('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('logout').classList.remove('hidden');$('refresh').classList.remove('hidden');
+ $('metrics').innerHTML='<div class="muted">Loading secure diagnostics…</div>';
  const {data,error}=await sb.functions.invoke('subscription-payments',{body:{action:'get_webhook_admin_data'}});
  if(error||!data?.success){$('metrics').innerHTML='<div class="bad">Could not load diagnostics: '+esc(error?.message||data?.error||'Unknown error')+'</div>';return;}
  const events=data.events||[],health=data.health||[],subs=data.autopay||[];
- const count=(k)=>events.filter(e=>e.processing_status===k).length;
+ const count=k=>events.filter(e=>e.processing_status===k).length;
  $('metrics').innerHTML=[['Events loaded',events.length,''],['Processed',count('processed'),'ok'],['Pending',count('received'),'warn'],['Failed',count('failed'),'bad'],['Subscriptions',subs.length,''],['Health groups',health.length,''],['Test mandates',subs.filter(x=>x.payment_mode==='test').length,''],['Live mandates',subs.filter(x=>x.payment_mode==='live').length,'']].map(x=>'<div class="metric"><span class="muted">'+x[0]+'</span><b class="'+x[2]+'">'+x[1]+'</b></div>').join('');
  $('events').innerHTML=events.map(e=>'<tr><td>'+esc(dt(e.received_at))+'</td><td>'+esc(e.event_type)+'</td><td>'+esc(e.payment_mode)+'</td><td>'+esc(e.razorpay_subscription_id)+'</td><td>'+esc(e.razorpay_payment_id)+'</td><td>'+esc(e.amount_paise==null?'—':'₹'+(e.amount_paise/100).toFixed(2))+'</td><td>'+(e.signature_verified?'<span class="ok">Verified</span>':'<span class="bad">No</span>')+'</td><td><span class="status">'+esc(e.processing_status)+'</span></td><td>'+esc(e.processing_result)+'</td></tr>').join('')||'<tr><td colspan="9" class="muted">No webhook events recorded since monitoring was enabled.</td></tr>';
  $('autopay').innerHTML=subs.map(s=>'<tr><td>'+esc(s.razorpay_subscription_id)+'</td><td>'+esc(s.business_id)+'</td><td>'+esc(s.plan)+'</td><td>'+esc(s.payment_mode)+'</td><td>'+esc(s.razorpay_status)+'</td><td>'+esc(s.paid_count)+' / '+esc(s.total_count)+'</td><td>'+esc(s.last_payment_id)+'</td><td>'+esc(dt(s.next_charge_at))+'</td></tr>').join('')||'<tr><td colspan="8">No subscriptions.</td></tr>';
  $('updated').textContent='Updated '+new Date().toLocaleTimeString();
 }
-$('loginBtn').onclick=async()=>{const btn=$('loginBtn');btn.disabled=true;$('loginMsg').textContent='Signing in…';try{const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;if(!data?.session)throw new Error('Login did not return a session. Please try again.');await load();}catch(err){$('loginMsg').textContent=err?.message||'Sign-in failed. Please check email and password.';}finally{btn.disabled=false;}};
-$('refresh').onclick=load;$('logout').onclick=async()=>{await sb.auth.signOut();await load();};
-load().catch(err=>{$('loginMsg').textContent='Dashboard startup error: '+(err?.message||String(err));});
+$('loginBtn').addEventListener('click',async()=>{
+ const btn=$('loginBtn');btn.disabled=true;say('Connecting to secure login…');
+ try{
+  if(!sb)throw new Error('Secure login library did not load. Reload the page or check internet connection.');
+  const email=$('email').value.trim();const password=$('password').value;
+  if(!email||!password)throw new Error('Enter both email and password.');
+  say('Checking email and password…');
+  const {data,error}=await sb.auth.signInWithPassword({email,password});
+  if(error)throw error;
+  if(!data?.session)throw new Error('Login did not return a session.');
+  say('Login successful. Loading dashboard…');
+  await load();
+ }catch(err){say('Login error: '+(err?.message||String(err)));}finally{btn.disabled=false;}
+});
+$('refresh').onclick=()=>load().catch(e=>say('Refresh error: '+e.message));
+$('logout').onclick=async()=>{try{await sb.auth.signOut();await load();}catch(e){say('Logout error: '+e.message);}};
+window.addEventListener('error',e=>say('Page error: '+(e.message||'Unknown JavaScript error')));
+async function init(){
+ say('Loading secure login…');
+ if(!window.supabase){
+  await new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';sc.onload=resolve;sc.onerror=()=>reject(new Error('Could not load Supabase login library from CDN. Check internet/data saver or reload.'));document.head.appendChild(sc);});
+ }
+ sb=window.supabase.createClient(URL,KEY);
+ say('Secure login ready. Enter your admin credentials.');
+ await load();
+}
+init().catch(e=>say('Startup error: '+(e?.message||String(e))));
 </script></body></html>

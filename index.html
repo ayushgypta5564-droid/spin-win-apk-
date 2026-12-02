@@ -325,7 +325,7 @@ async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='
         if(!latest||latest.length===0){
           const {data:sessionData,error:sessionError}=await businessAuthClient.auth.getSession();
           if(sessionError)throw sessionError;
-          if(sessionData.session?.user)await checkBusinessAccess(sessionData.session.user,currentBusinessLogin.businessName,currentBusinessLogin.mobile);
+          if(sessionData.session?.user)await checkBusinessAccess(verifySession.user,currentBusinessLogin.businessName,currentBusinessLogin.mobile);
         }
       }catch(error){
         console.error('Subscription status polling failed:',error);
@@ -601,11 +601,11 @@ async function startSaasSubscription(plan){
     const checkoutName=String(subscription.prefill?.name||'').trim();
     const checkoutEmail=String(subscription.prefill?.email||'').trim().toLowerCase();
     const sessionEmail=String(activeSession.user?.email||'').trim().toLowerCase();
-    const checkoutPhone=String(subscription.prefill?.contact||'').replace(/\\D/g,'').slice(-10);
+    const checkoutPhone=String(subscription.prefill?.contact||'').replace(/\D/g,'').slice(-10);
     if(!checkoutEmail || checkoutEmail!==sessionEmail){
       throw new Error('Account email verification mismatch. Payment start nahi ki gayi. Logout karke sahi account se login karein.');
     }
-    if(!/^\\d{10}$/.test(checkoutPhone)){
+    if(!/^\d{10}$/.test(checkoutPhone)){
       throw new Error('Business mobile number valid nahi hai. Settings mein sahi 10-digit mobile number update karke dobara try karein.');
     }
     if(!checkoutName)throw new Error('Business owner name missing hai. Account details update karke dobara try karein.');

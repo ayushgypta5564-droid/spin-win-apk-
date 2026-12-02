@@ -338,6 +338,19 @@ async function startSaasSubscription(plan){
     const createResponse=await fetch(endpoint,{method:'POST',headers,body:JSON.stringify({action:'create_autopay_subscription',plan})});
     const subscription=await createResponse.json();
     if(!createResponse.ok)throw new Error(subscription.error||'AutoPay Subscription create nahi hui.');
+    // Use only server-verified account/business details for Razorpay Checkout.
+    // Never fall back to browser autofill, stale local data, or an unrelated account.
+    const checkoutName=String(subscription.prefill?.name||'').trim();
+    const checkoutEmail=String(subscription.prefill?.email||'').trim().toLowerCase();
+    const sessionEmail=String(activeSession.user?.email||'').trim().toLowerCase();
+    const checkoutPhone=String(subscription.prefill?.contact||'').replace(/\\D/g,'').slice(-10);
+    if(!checkoutEmail || checkoutEmail!==sessionEmail){
+      throw new Error('Account email verification mismatch. Payment start nahi ki gayi. Logout karke sahi account se login karein.');
+    }
+    if(!/^\\d{10}$/.test(checkoutPhone)){
+      throw new Error('Business mobile number valid nahi hai. Settings mein sahi 10-digit mobile number update karke dobara try karein.');
+    }
+    if(!checkoutName)throw new Error('Business owner name missing hai. Account details update karke dobara try karein.');
     await loadRazorpayCheckout();
     message.textContent='Razorpay AutoPay authorization khul raha hai...';
     const checkout=new window.Razorpay({
@@ -345,7 +358,7 @@ async function startSaasSubscription(plan){
       subscription_id:subscription.subscription_id,
       name:subscription.business_name||'Spin & Win',
       description:subscription.description,
-      prefill:{name:subscription.prefill?.name||'',email:subscription.prefill?.email||activeSession.user.email||'',contact:subscription.prefill?.contact||''},
+      prefill:{name:checkoutName,email:checkoutEmail,contact:checkoutPhone},
       theme:{color:'#FFD700'},
       handler:async function(response){
         try{
@@ -361,7 +374,7 @@ async function startSaasSubscription(plan){
           const verified=await verifyResponse.json();
           if(!verifyResponse.ok)throw new Error(verified.error||'AutoPay verification complete nahi hui.');
           message.textContent='AutoPay enabled! Subscription active ho gayi.';
-          await checkBusinessAccess(sessionData.session.user);
+          await checkBusinessAccess(verifySession.user);
         }catch(error){message.textContent=(error.message||'Verification pending.')+' Agar amount debit hua hai to dobara payment na karein; support se contact karein.';}
       },
       modal:{ondismiss:function(){message.textContent='AutoPay setup cancel hua. Mandate authorize kiye bina subscription activate nahi hogi.';}}

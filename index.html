@@ -23,6 +23,7 @@
 .admin-card{max-height:calc(100dvh - 28px);overflow-y:auto;text-align:left}.admin-card h2{text-align:center}.admin-card .btn{width:100%;margin-top:12px}.admin-card select,.admin-card textarea{width:100%;padding:11px 12px;border:1px solid #a991bc;border-radius:9px;background:#fff;color:#1d1131;font:500 14px Poppins,Arial}.admin-card textarea{min-height:85px;resize:vertical}.choice-btn{display:block;width:100%;padding:15px;margin:12px 0 0;border:1px solid #ffd700;border-radius:12px;background:#ffffff12;color:white;font:700 15px Poppins,Arial}.admin-list{font-size:12px;line-height:1.7;color:#eee;overflow-wrap:anywhere}.product-row{position:relative;padding:11px 44px 11px 0;border-bottom:1px solid #ffffff25}.product-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:9px}.product-edit-btn,.product-delete-btn{position:static;width:auto;min-width:38px;height:34px;border:1px solid #ffd700;border-radius:8px;background:#ffffff12;color:#ffd700;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 9px;font:600 12px Poppins,Arial;cursor:pointer}.product-edit-btn{width:36px;min-width:36px;height:34px;font-size:15px;padding:0}.product-delete-btn{border-color:#ff7b86;color:#ffb0b7;background:#ff536012}.product-edit-btn:active,.product-delete-btn:active{transform:scale(.96)}.product-row:last-child{border-bottom:0}.product-name{font-weight:700;color:#ffe36b;font-size:13px}.product-detail{font-size:11px;color:#eee;margin-top:4px;line-height:1.55;overflow-wrap:anywhere}.products-toolbar{display:flex;gap:8px;margin:10px 0}.products-toolbar button{flex:1;border:1px solid #ffd700;border-radius:9px;background:#ffffff12;color:#fff;padding:9px 5px;font:600 11px Poppins,Arial}.products-toolbar button.active{background:#ffd700;color:#281600}.products-count{font-size:11px;color:#cfc1dc;margin:4px 0 10px}.page-title{text-align:center;color:#ffd700;font-size:21px;margin:5px 0 15px}.field-hint{font-size:10px;color:#cfc1dc;margin-top:4px}.game-topline{height:42px;width:100%;flex:0 0 42px}
 
 #businessLoginGate .form-card,#subscriptionRequiredGate .form-card{max-height:92dvh;overflow-y:auto}
+#subscriptionRequiredGate{z-index:500!important;pointer-events:auto!important}#subscriptionRequiredGate .form-card,#subscriptionRequiredGate button{pointer-events:auto!important}#subscribeMonthlyBtn,#subscribeYearlyBtn{position:relative;z-index:501;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #businessLoginGate button,#subscriptionRequiredGate button{border:0;border-radius:10px;padding:12px;font:700 14px Poppins,Arial;cursor:pointer}
 #businessLoginGate #businessSignupBtn{margin-top:8px;background:#ffffff20;color:#fff;border:1px solid #ffffff55}
 
@@ -646,8 +647,8 @@ async function startSaasSubscription(plan){
   }catch(error){message.textContent=error.message||'AutoPay start nahi ho paya.';}
   finally{button.disabled=false;}
 }
-businessAuthEl('subscribeMonthlyBtn').addEventListener('click',()=>startSaasSubscription('monthly'));
-businessAuthEl('subscribeYearlyBtn').addEventListener('click',()=>startSaasSubscription('yearly'));
+businessAuthEl('subscribeMonthlyBtn').onclick=()=>{businessAuthEl('subscriptionPaymentMessage').textContent='Monthly button tapped. Connecting to secure payment...';startSaasSubscription('monthly');};
+businessAuthEl('subscribeYearlyBtn').onclick=()=>{businessAuthEl('subscriptionPaymentMessage').textContent='Yearly button tapped. Connecting to secure payment...';startSaasSubscription('yearly');};
 businessAuthEl('recoverPreviousPaymentBtn').addEventListener('click',async()=>{
   const button=businessAuthEl('recoverPreviousPaymentBtn');
   const message=businessAuthEl('recoveryPaymentMessage');

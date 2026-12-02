@@ -636,7 +636,7 @@ async function startSaasSubscription(plan){
           const verified=await verifyResponse.json();
           if(!verifyResponse.ok)throw new Error(verified.error||'AutoPay verification complete nahi hui.');
           message.textContent='AutoPay enabled! Subscription active ho gayi.';
-          await checkBusinessAccess(sessionData.session.user,currentBusinessLogin.businessName,currentBusinessLogin.mobile);
+          await checkBusinessAccess(verifySession.user,currentBusinessLogin.businessName,currentBusinessLogin.mobile);
         }catch(error){message.textContent=(error.message||'Verification pending.')+' Agar amount debit hua hai to dobara payment na karein; support se contact karein.';}
       },
       modal:{ondismiss:function(){message.textContent='AutoPay setup cancel hua. Mandate authorize kiye bina subscription activate nahi hogi.';}}

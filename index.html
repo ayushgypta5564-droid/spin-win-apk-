@@ -644,7 +644,7 @@ businessAuthEl('businessSignupForm').addEventListener('submit',async event=>{
       const {data:created,error:createError}=await businessAuthClient.from('businesses').insert({owner_id:existing.data.user.id,...profile}).select('id,business_name,phone').single();
       if(createError)throw createError;
       businessAuthEl('businessSignupGate').classList.add('hidden');
-      await checkBusinessAccess(existing.data.user,businessName,mobile,created);
+      await activateSelectedBusiness(existing.data.user,created);
       return;
     }
     const {data,error}=await businessAuthClient.auth.signUp({email,password,options:{data:profile}});
@@ -653,7 +653,7 @@ businessAuthEl('businessSignupForm').addEventListener('submit',async event=>{
       const {data:created,error:createError}=await businessAuthClient.from('businesses').insert({owner_id:data.user.id,...profile}).select('id,business_name,phone').single();
       if(createError)throw createError;
       businessAuthEl('businessSignupGate').classList.add('hidden');
-      await checkBusinessAccess(data.user,businessName,mobile,created);
+      await activateSelectedBusiness(data.user,created);
     }else{
       businessAuthEl('businessName').value=businessName;
       businessAuthEl('businessMobile').value=mobile;

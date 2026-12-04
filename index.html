@@ -584,7 +584,28 @@ businessAuthEl('businessLoginForm').addEventListener('submit',async event=>{
     const {data:businesses,error:businessError}=await businessAuthClient.from('businesses')
       .select('id,business_name,phone,owner_name,city,state').eq('owner_id',data.user.id).order('created_at',{ascending:true});
     if(businessError)throw businessError;
-    if(!businesses||businesses.length===0)throw new Error('Is login ke saath koi business nahi mila. Create Account se business register karein.');
+    // Email-confirmation signups do not receive a session, so the business row
+    // is created only after the owner logs in. Restore that original signup flow
+    // from the verified user's own signup metadata, never from form/localStorage.
+    if(!businesses||businesses.length===0){
+      const meta=data.user.user_metadata||{};
+      const profile={
+        owner_name:String(meta.owner_name||'').trim(),
+        business_name:String(meta.business_name||'').trim(),
+        phone:normalizeMobile(meta.phone||''),
+        city:String(meta.city||'').trim(),
+        state:String(meta.state||'').trim()
+      };
+      if(!profile.owner_name||!profile.business_name||profile.phone.length!==10||!profile.city||!profile.state){
+        throw new Error('Is login ke saath business details nahi mili. Support se sampark karein.');
+      }
+      const {data:created,error:createError}=await businessAuthClient.from('businesses')
+        .insert({owner_id:data.user.id,...profile})
+        .select('id,business_name,phone,owner_name,city,state').single();
+      if(createError)throw createError;
+      await activateSelectedBusiness(data.user,created);
+      return;
+    }
     if(businesses.length===1){await activateSelectedBusiness(data.user,businesses[0]);return;}
     businessAuthEl('businessLoginGate').classList.add('hidden');
     businessAuthEl('businessChooserGate').classList.remove('hidden');

@@ -449,8 +449,6 @@ function openBusinessSignup(){
   businessAuthEl('businessLoginGate').classList.add('hidden');
   businessAuthEl('businessSignupGate').classList.remove('hidden');
   businessAuthEl('signupEmail').value=businessAuthEl('businessEmail').value.trim();
-  businessAuthEl('signupBusinessName').value=businessAuthEl('businessName').value.trim();
-  businessAuthEl('signupMobile').value=businessAuthEl('businessMobile').value.trim();
 }
 let passwordRecoveryActive=false;
 function showPasswordRecoveryForm(){
@@ -655,8 +653,6 @@ businessAuthEl('businessSignupForm').addEventListener('submit',async event=>{
       businessAuthEl('businessSignupGate').classList.add('hidden');
       await activateSelectedBusiness(data.user,created);
     }else{
-      businessAuthEl('businessName').value=businessName;
-      businessAuthEl('businessMobile').value=mobile;
       businessAuthEl('businessEmail').value=email;
       businessAuthEl('businessPassword').value=password;
       signupMessage('Account create ho gaya. Apne email inbox mein verification link kholein. Email confirm hone ke baad Back to Login dabakar isi Business Name, Mobile, Email aur Password se login karein.');

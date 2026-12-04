@@ -310,10 +310,17 @@ async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='
   const isAdmin=ownerEmail==='anshukumar94074@gmail.com';
   const razorpayDiagnosticButton=businessAuthEl('adminRazorpayCheckBtn');
   if(razorpayDiagnosticButton)razorpayDiagnosticButton.style.display=isAdmin?'block':'none';
-  if(typeof loadBusinessCloudData==='function') await loadBusinessCloudData(currentBusinessId,isAdmin);
-  if(isAdmin){enterExistingApp();return;}
-  const {data:subs,error:subError}=await businessAuthClient.from('subscriptions').select('status,expires_at')
-    .eq('business_id',businessRow.id).eq('status','active').order('expires_at',{ascending:false}).limit(1);
+  if(isAdmin){
+    if(typeof loadBusinessCloudData==='function') await loadBusinessCloudData(currentBusinessId,true);
+    enterExistingApp();return;
+  }
+  // Check the subscription before loading subscription-protected products or private assets.
+  // Otherwise an expired account with a saved QR/logo can fail during signed-URL creation
+  // and never reach the renewal screen.
+  const {data:subs,error:subError}=await businessAuthClient.from('subscriptions').select('status,starts_at,expires_at')
+    .eq('business_id',businessRow.id).eq('status','active')
+    .lte('starts_at',new Date().toISOString())
+    .order('expires_at',{ascending:false}).limit(1);
   if(subError)throw subError;
   const activeSubscription=(subs||[]).find(item=>item.expires_at&&new Date(item.expires_at).getTime()>Date.now());
     // Poll only while a currently active subscription exists.
@@ -321,9 +328,10 @@ async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='
     if(activeSubscription){
       subscriptionStatusPollTimer=setInterval(async()=>{
         try{
+          const nowIso=new Date().toISOString();
           const {data:latest,error:latestError}=await businessAuthClient.from('subscriptions')
             .select('id').eq('business_id',businessRow.id).eq('status','active')
-            .gt('expires_at',new Date().toISOString()).limit(1);
+            .lte('starts_at',nowIso).gt('expires_at',nowIso).limit(1);
           if(latestError)throw latestError;
           if(!latest||latest.length===0){
             const {data:sessionData,error:sessionError}=await businessAuthClient.auth.getSession();
@@ -340,6 +348,7 @@ async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='
       },30000);
     }
   if(activeSubscription){
+    if(typeof loadBusinessCloudData==='function') await loadBusinessCloudData(currentBusinessId,false);
     const remaining=Math.max(0,new Date(activeSubscription.expires_at).getTime()-Date.now());
     subscriptionExpiryTimer=setTimeout(async()=>{
       try{
@@ -363,6 +372,18 @@ async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='
     enterExistingApp();return;
   }
 
+  // Clear any previously loaded business data before showing the renewal gate.
+  Object.keys(productConfig).forEach(key=>delete productConfig[key]);
+  Object.keys(customProducts).forEach(key=>delete customProducts[key]);
+  Object.keys(cloudProductIds).forEach(key=>delete cloudProductIds[key]);
+  cloudProductKeys.clear();
+  refreshProductSuggestions();
+  if(typeof renderSettings==='function')renderSettings();
+  if(typeof renderProducts==='function')renderProducts();
+  $('paymentQrImage').removeAttribute('src');
+  $('paymentQrImage').hidden=true;
+  $('paymentQrPlaceholder').hidden=false;
+  applyBusinessLogo(null);
   businessAuthEl('businessLoginGate').classList.add('hidden');
   businessAuthEl('businessSignupGate').classList.add('hidden');
   businessAuthEl('overlay').classList.add('hidden');

@@ -517,7 +517,16 @@ Deno.serve(async (req: Request) => {
     return json({ success: true, checked: results.length, updated: results.filter(x => x.updated).length, results });
   }
   const requestedBusinessId = String(body.business_id ?? "").trim();
-  const activeBusinessId = String(authData.user.app_metadata?.active_business_id ?? "").trim();
+  // Read the signed claim from the bearer JWT, not the mutable user profile returned by Auth.
+  const jwtPayloadPart = accessToken.split(".")[1] || "";
+  let tokenClaims: any = {};
+  try {
+    const normalizedPayload = jwtPayloadPart.replace(/-/g, "+").replace(/_/g, "/");
+    tokenClaims = JSON.parse(atob(normalizedPayload.padEnd(Math.ceil(normalizedPayload.length / 4) * 4, "=")));
+  } catch {
+    return json({ error: "Invalid login token" }, 401);
+  }
+  const activeBusinessId = String(tokenClaims.app_metadata?.active_business_id ?? "").trim();
   if (!requestedBusinessId || !activeBusinessId || requestedBusinessId !== activeBusinessId) {
     return json({ error: "Select this business again before managing its subscription." }, 403);
   }

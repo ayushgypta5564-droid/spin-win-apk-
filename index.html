@@ -159,10 +159,6 @@ html,body{overflow:hidden}
   <form class="form-card" id="businessLoginForm">
     <img class="logo form-logo business-logo" alt="Business logo">
     <h2>Business Login</h2>
-    <label for="businessName">Business Name</label>
-    <input id="businessName" autocomplete="organization" placeholder="Enter business name" required>
-    <label for="businessMobile">Mobile Number</label>
-    <input id="businessMobile" type="tel" inputmode="numeric" autocomplete="tel" maxlength="10" pattern="[0-9]{10}" placeholder="10-digit mobile number" required>
     <label for="businessEmail">Email ID</label>
     <input id="businessEmail" type="email" autocomplete="username" placeholder="Enter email" required>
     <label for="businessPassword">Password</label>
@@ -173,6 +169,24 @@ html,body{overflow:hidden}
     <button type="button" id="businessSignupBtn">Create Account</button>
     <p class="hint" id="businessAuthMessage" role="status"></p>
   </form>
+</div>
+<div class="overlay hidden" id="businessChooserGate" style="z-index:120">
+  <div class="form-card">
+    <h2>Select Your Business</h2>
+    <p class="hint">Ek login se aap apne multiple businesses manage kar sakte hain. Har business ki subscription aur data alag rahega.</p>
+    <div id="businessChooserList"></div>
+    <button type="button" id="addAnotherBusinessBtn" style="margin-top:10px">+ Add Another Business</button>
+    <form id="addBusinessForm" hidden style="margin-top:14px">
+      <label for="newBusinessOwnerName">Owner Name</label><input id="newBusinessOwnerName" required maxlength="80" placeholder="Owner name">
+      <label for="newBusinessName">Business Name</label><input id="newBusinessName" required maxlength="100" placeholder="Business name">
+      <label for="newBusinessMobile">Mobile Number</label><input id="newBusinessMobile" required type="tel" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" placeholder="10-digit mobile">
+      <label for="newBusinessCity">City</label><input id="newBusinessCity" required maxlength="80" placeholder="City">
+      <label for="newBusinessState">State</label><input id="newBusinessState" required maxlength="80" placeholder="State">
+      <button type="submit" id="saveNewBusinessBtn">Save Business</button>
+    </form>
+    <p class="hint" id="businessChooserMessage" role="status"></p>
+    <button type="button" id="businessChooserSignOutBtn" style="margin-top:8px;background:#ffffff20;color:#fff">Sign Out</button>
+  </div>
 </div>
 <div class="overlay hidden" id="businessSignupGate" style="z-index:110">
   <form class="form-card" id="businessSignupForm">
@@ -220,7 +234,7 @@ html,body{overflow:hidden}
 <section class="game" id="game"><div class="result" aria-live="polite"><strong id="congrats">Spin the wheel to unlock your offer! 🎁</strong><div class="prices" id="prices"></div></div><div class="wheel-area"><div class="pointer" aria-hidden="true"></div><svg id="wheel" class="wheel-svg" viewBox="0 0 400 400" role="img" aria-label="Discount prize wheel"></svg><div class="hub">WIN</div></div><div class="controls"><div class="counter" id="counter">Tap: 0 / 3</div><button class="btn spin-btn" id="spinBtn" type="button">TAP TO SPIN 🎁</button><button class="btn apply-btn" id="applyBtn" type="button" hidden>Apply Offer ✅</button><div class="status" id="status" aria-live="polite">You have 3 chances to spin.</div></div></section></main>
 <button class="back-btn" id="backBtn" type="button" aria-label="Back to customer details" title="Back">←</button>
 <button class="menu-btn" id="menuBtn" type="button" aria-label="More options" title="More options">⋮</button>
-<div class="menu-panel" id="menuPanel"><button type="button" id="adminRazorpayCheckBtn" style="display:none">🔐 Check Razorpay Live API</button><button type="button" id="uploadQrMenuBtn">📷 Upload QR</button><button type="button" id="settingsMenuBtn">⚙️ Settings</button><button type="button" id="addProductMenuBtn">＋ Add Product</button><button type="button" id="businessLogoutBtn">🚪 Logout</button></div>
+<div class="menu-panel" id="menuPanel"><button type="button" id="adminRazorpayCheckBtn" style="display:none">🔐 Check Razorpay Live API</button><button type="button" id="uploadQrMenuBtn">📷 Upload QR</button><button type="button" id="settingsMenuBtn">⚙️ Settings</button><button type="button" id="addProductMenuBtn">＋ Add Product</button><button type="button" id="switchBusinessBtn">🏬 Switch Business</button><button type="button" id="businessLogoutBtn">🚪 Logout</button></div>
 <div class="overlay hidden admin-layer" id="adminChoicePage"><section class="form-card admin-card"><h2 class="page-title">Add Product</h2><button class="choice-btn" id="cashTypeBtn" type="button">💵 Extra Cash Discount</button><button class="choice-btn" id="freeTypeBtn" type="button">🎁 Free Products</button></section></div>
 <div class="overlay hidden admin-layer" id="addProductPage"><form class="form-card admin-card" id="addProductForm"><h2 class="page-title" id="addProductTitle">Add Product</h2><label for="newProductName">Add Product Name</label><input id="newProductName" required maxlength="100" placeholder="Enter product name"><label for="newProductOptions">Spin Board Options</label><textarea id="newProductOptions" required placeholder="Example: 500, 800, 1000, 1500"></textarea><p class="field-hint" id="optionsHint">Options ko comma se alag karein.</p><label for="newProductFirst">First Tap Result</label><input id="newProductFirst" required placeholder="Enter first tap result"><p class="field-hint" id="firstHint">First tap result options mein se hi hona chahiye.</p><button class="btn" type="submit">Add Product</button></form></div>
 <div class="overlay hidden admin-layer" id="settingsPage"><section class="form-card admin-card"><h2 class="page-title">Settings ⚙️</h2><p class="admin-list" id="settingsSummary"></p><button class="choice-btn" id="setBusinessLogoBtn" type="button">🖼️ Set Business Logo</button><button class="choice-btn" id="viewProductsBtn" type="button">📦 Products</button><button class="choice-btn" id="viewSubscriptionBtn" type="button">📅 Subscription</button><button class="choice-btn" id="accountDetailsBtn" type="button">👤 Account Details</button><h3>Custom Products</h3><div class="admin-list" id="customProductList">No custom products added yet.</div></section></div>
@@ -280,9 +294,9 @@ async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='
   if(subscriptionExpiryTimer){clearTimeout(subscriptionExpiryTimer);subscriptionExpiryTimer=null;}
   if(subscriptionStatusPollTimer){clearInterval(subscriptionStatusPollTimer);subscriptionStatusPollTimer=null;}
   businessAuthMessage('Checking business account...');
-  const businessName=String(selectedBusinessName||'').trim();
-  const mobile=normalizeMobile(selectedMobile);
-  if(!businessName||mobile.length!==10)throw new Error('Login ke liye Business Name aur 10-digit Mobile Number zaroori hai.');
+  const businessName=String(selectedBusinessName||providedBusiness?.business_name||'').trim();
+  const mobile=normalizeMobile(selectedMobile||providedBusiness?.phone||'');
+  if(!providedBusiness&&(!businessName||mobile.length!==10))throw new Error('Business details verify nahi ho payi. Dobara business select karein.');
   currentBusinessLogin={businessName,mobile};
   try{localStorage.setItem('spinwin_business_identity',JSON.stringify(currentBusinessLogin));}catch(_){}
   let businessRow=providedBusiness;
@@ -304,7 +318,21 @@ async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='
       businessRow=created;
     }
   }
-  if(!businessRow)throw new Error('Business Name ya Mobile Number match nahi hua. Signup ke waqt use ki gayi details check karein.');
+  if(!businessRow)throw new Error('Business account match nahi hua. Dobara business select karein.');
+  // Re-bind older saved sessions to their selected business before touching protected data.
+  if(String(user.app_metadata?.active_business_id||'')!==String(businessRow.id)){
+    const session=await getFreshBusinessSession();
+    const response=await fetch(BUSINESS_SUPABASE_URL+'/functions/v1/set-active-business',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','apikey':BUSINESS_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},
+      body:JSON.stringify({business_id:businessRow.id})
+    });
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||'Secure business context set nahi ho paya.');
+    const refreshed=await businessAuthClient.auth.refreshSession();
+    if(refreshed.error||!refreshed.data.session)throw new Error('Business security session refresh nahi ho paya.');
+    user=refreshed.data.session.user;
+  }
   currentBusinessId=businessRow.id;
   const ownerEmail=String(user.email||'').trim().toLowerCase();
   const isAdmin=ownerEmail==='anshukumar94074@gmail.com';
@@ -395,10 +423,12 @@ async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='
 function getSubscriptionPaymentMode(){
   const requestedMode=new URLSearchParams(window.location.search).get('payment_mode');
   const host=window.location.hostname.toLowerCase();
-  // This dedicated Vercel preview hostname is reserved for Test Mode.
-  // The production hostname remains Live Mode unless explicitly overridden for diagnostics.
-  const isDedicatedPreview=host.endsWith('-anshugupta5564-3784.vercel.app');
-  return requestedMode==='test'||isDedicatedPreview?'test':'live';
+  // Only the canonical production hostname may use Live Mode.
+  // Every Preview, localhost, and other hostname is locked to Test Mode,
+  // even if a URL parameter attempts to request Live Mode.
+  const isProductionHost=host==='spin-win-saas.vercel.app';
+  if(!isProductionHost)return 'test';
+  return requestedMode==='test'?'test':'live';
 }
 async function updateSubscriptionPricing(){
   try{
@@ -435,8 +465,6 @@ function openBusinessSignup(){
   businessAuthEl('businessLoginGate').classList.add('hidden');
   businessAuthEl('businessSignupGate').classList.remove('hidden');
   businessAuthEl('signupEmail').value=businessAuthEl('businessEmail').value.trim();
-  businessAuthEl('signupBusinessName').value=businessAuthEl('businessName').value.trim();
-  businessAuthEl('signupMobile').value=businessAuthEl('businessMobile').value.trim();
 }
 let passwordRecoveryActive=false;
 function showPasswordRecoveryForm(){
@@ -516,19 +544,109 @@ businessAuthEl('resetPasswordForm').addEventListener('submit',async event=>{
     businessAuthEl('resetPasswordMessage').textContent=error.message||'Password update nahi ho paya.';
   }finally{button.disabled=false;button.textContent='Update Password';}
 });
+async function activateSelectedBusiness(user,business){
+  const message=businessAuthEl('businessChooserMessage');
+  message.textContent='Secure business access set ho raha hai...';
+  const session=await getFreshBusinessSession();
+  const response=await fetch(BUSINESS_SUPABASE_URL+'/functions/v1/set-active-business',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','apikey':BUSINESS_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},
+    body:JSON.stringify({business_id:business.id})
+  });
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error||'Business select nahi ho paya.');
+  const refreshed=await businessAuthClient.auth.refreshSession();
+  if(refreshed.error||!refreshed.data.session)throw new Error('Business security session refresh nahi ho paya. Dobara login karein.');
+  currentBusinessId=business.id;
+  businessAuthEl('businessChooserGate').classList.add('hidden');
+  await checkBusinessAccess(refreshed.data.session.user,business.business_name,business.phone,business);
+}
+function renderBusinessChoices(user,businesses){
+  const list=businessAuthEl('businessChooserList');
+  list.innerHTML='';
+  businesses.forEach(business=>{
+    const button=document.createElement('button');
+    button.type='button';button.style.marginTop='8px';
+    button.textContent=business.business_name+' · '+(business.phone||'');
+    button.addEventListener('click',async()=>{
+      try{await activateSelectedBusiness(user,business);}
+      catch(error){businessAuthEl('businessChooserMessage').textContent=error.message||'Business open nahi ho paya.';}
+    });
+    list.appendChild(button);
+  });
+}
 businessAuthEl('businessLoginForm').addEventListener('submit',async event=>{
   event.preventDefault();
   const email=businessAuthEl('businessEmail').value.trim().toLowerCase();
   const password=businessAuthEl('businessPassword').value;
-  const businessName=businessAuthEl('businessName').value.trim();
-  const mobile=normalizeMobile(businessAuthEl('businessMobile').value);
-  if(mobile.length!==10){businessAuthMessage('10-digit mobile number bharein.');return;}
   try{
     businessAuthMessage('Logging in...');
     const {data,error}=await businessAuthClient.auth.signInWithPassword({email,password});
     if(error)throw error;
-    await checkBusinessAccess(data.user,businessName,mobile);
+    const {data:businesses,error:businessError}=await businessAuthClient.from('businesses')
+      .select('id,business_name,phone,owner_name,city,state').eq('owner_id',data.user.id).order('created_at',{ascending:true});
+    if(businessError)throw businessError;
+    // Email-confirmation signups do not receive a session, so the business row
+    // is created only after the owner logs in. Restore that original signup flow
+    // from the verified user's own signup metadata, never from form/localStorage.
+    if(!businesses||businesses.length===0){
+      const meta=data.user.user_metadata||{};
+      const profile={
+        owner_name:String(meta.owner_name||'').trim(),
+        business_name:String(meta.business_name||'').trim(),
+        phone:normalizeMobile(meta.phone||''),
+        city:String(meta.city||'').trim(),
+        state:String(meta.state||'').trim()
+      };
+      if(!profile.owner_name||!profile.business_name||profile.phone.length!==10||!profile.city||!profile.state){
+        throw new Error('Is login ke saath business details nahi mili. Support se sampark karein.');
+      }
+      const {data:created,error:createError}=await businessAuthClient.from('businesses')
+        .insert({owner_id:data.user.id,...profile})
+        .select('id,business_name,phone,owner_name,city,state').single();
+      if(createError)throw createError;
+      await activateSelectedBusiness(data.user,created);
+      return;
+    }
+    if(businesses.length===1){await activateSelectedBusiness(data.user,businesses[0]);return;}
+    businessAuthEl('businessLoginGate').classList.add('hidden');
+    businessAuthEl('businessChooserGate').classList.remove('hidden');
+    businessAuthEl('businessChooserMessage').textContent='Aapke '+businesses.length+' businesses mile. Jis business ko manage karna hai use select karein.';
+    renderBusinessChoices(data.user,businesses);
   }catch(error){businessAuthMessage(error.message||'Login failed.');}
+});
+businessAuthEl('addAnotherBusinessBtn').addEventListener('click',()=>{
+  businessAuthEl('addBusinessForm').hidden=false;
+  businessAuthEl('newBusinessOwnerName').focus();
+});
+businessAuthEl('addBusinessForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const {data:sessionData,error:sessionError}=await businessAuthClient.auth.getSession();
+  if(sessionError||!sessionData.session?.user){businessAuthEl('businessChooserMessage').textContent='Session expire ho gaya. Dobara login karein.';return;}
+  const user=sessionData.session.user;
+  const profile={
+    owner_name:businessAuthEl('newBusinessOwnerName').value.trim(),
+    business_name:businessAuthEl('newBusinessName').value.trim(),
+    phone:normalizeMobile(businessAuthEl('newBusinessMobile').value),
+    city:businessAuthEl('newBusinessCity').value.trim(),
+    state:businessAuthEl('newBusinessState').value.trim()
+  };
+  if(profile.phone.length!==10){businessAuthEl('businessChooserMessage').textContent='Valid 10-digit mobile number enter karein.';return;}
+  const button=businessAuthEl('saveNewBusinessBtn');button.disabled=true;
+  try{
+    businessAuthEl('businessChooserMessage').textContent='Business create ho raha hai...';
+    const {data:created,error}=await businessAuthClient.from('businesses')
+      .insert({owner_id:user.id,...profile}).select('id,business_name,phone,owner_name,city,state').single();
+    if(error)throw error;
+    await activateSelectedBusiness(user,created);
+  }catch(error){businessAuthEl('businessChooserMessage').textContent=error.message||'Business create nahi ho paya.';}
+  finally{button.disabled=false;}
+});
+businessAuthEl('businessChooserSignOutBtn').addEventListener('click',async()=>{
+  await businessAuthClient.auth.signOut();
+  currentBusinessId=null;
+  businessAuthEl('businessChooserGate').classList.add('hidden');
+  showBusinessLogin();
 });
 businessAuthEl('businessSignupBtn').addEventListener('click',openBusinessSignup);
 businessAuthEl('businessSignupBackBtn').addEventListener('click',()=>{
@@ -561,7 +679,7 @@ businessAuthEl('businessSignupForm').addEventListener('submit',async event=>{
       const {data:created,error:createError}=await businessAuthClient.from('businesses').insert({owner_id:existing.data.user.id,...profile}).select('id,business_name,phone').single();
       if(createError)throw createError;
       businessAuthEl('businessSignupGate').classList.add('hidden');
-      await checkBusinessAccess(existing.data.user,businessName,mobile,created);
+      await activateSelectedBusiness(existing.data.user,created);
       return;
     }
     const {data,error}=await businessAuthClient.auth.signUp({email,password,options:{data:profile}});
@@ -570,10 +688,8 @@ businessAuthEl('businessSignupForm').addEventListener('submit',async event=>{
       const {data:created,error:createError}=await businessAuthClient.from('businesses').insert({owner_id:data.user.id,...profile}).select('id,business_name,phone').single();
       if(createError)throw createError;
       businessAuthEl('businessSignupGate').classList.add('hidden');
-      await checkBusinessAccess(data.user,businessName,mobile,created);
+      await activateSelectedBusiness(data.user,created);
     }else{
-      businessAuthEl('businessName').value=businessName;
-      businessAuthEl('businessMobile').value=mobile;
       businessAuthEl('businessEmail').value=email;
       businessAuthEl('businessPassword').value=password;
       signupMessage('Account create ho gaya. Apne email inbox mein verification link kholein. Email confirm hone ke baad Back to Login dabakar isi Business Name, Mobile, Email aur Password se login karein.');
@@ -1217,6 +1333,20 @@ $('adminRazorpayCheckBtn').addEventListener('click',async()=>{
     button.disabled=false;
     button.textContent='🔐 Check Razorpay Live API';
   }
+});
+$('switchBusinessBtn').addEventListener('click',async()=>{
+  $('menuPanel').classList.remove('open');
+  try{
+    const {data:sessionData,error:sessionError}=await businessAuthClient.auth.getSession();
+    if(sessionError||!sessionData.session?.user)throw new Error('Session expire ho gaya. Dobara login karein.');
+    const {data:businesses,error}=await businessAuthClient.from('businesses')
+      .select('id,business_name,phone,owner_name,city,state').eq('owner_id',sessionData.session.user.id).order('created_at',{ascending:true});
+    if(error)throw error;
+    businessAuthEl('addBusinessForm').hidden=true;
+    businessAuthEl('businessChooserMessage').textContent='Dusra business select karein. Current business ka data save rahega.';
+    renderBusinessChoices(sessionData.session.user,businesses||[]);
+    businessAuthEl('businessChooserGate').classList.remove('hidden');
+  }catch(error){alert(error.message||'Business list load nahi hui.');}
 });
 $('businessLogoutBtn').addEventListener('click',async()=>{
   if(!confirm('Kya aap Business Account se Logout karna chahte hain?'))return;

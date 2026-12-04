@@ -146,3 +146,51 @@ using (
   )
   and private.business_subscription_valid(((storage.foldername(name))[1])::uuid)
 );
+
+
+-- Customer payment approval is a SECURITY DEFINER RPC and bypasses table RLS.
+-- Bind it explicitly to the selected business to prevent cross-business actions.
+create or replace function public.approve_customer_payment(p_session_token uuid, p_decision text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_session public.spin_sessions%rowtype;
+  v_owner uuid;
+begin
+  if auth.uid() is null then
+    return jsonb_build_object('error', 'Login required');
+  end if;
+  if p_decision not in ('approved', 'rejected') then
+    return jsonb_build_object('error', 'Invalid decision');
+  end if;
+  select * into v_session
+  from public.spin_sessions
+  where session_token = p_session_token
+  for update;
+  if not found then
+    return jsonb_build_object('error', 'Session not found');
+  end if;
+  if v_session.business_id is distinct from private.active_business_id() then
+    return jsonb_build_object('error', 'Switch to this business to review the payment');
+  end if;
+  select owner_id into v_owner from public.businesses where id = v_session.business_id;
+  if v_owner is distinct from auth.uid() then
+    return jsonb_build_object('error', 'Not authorized');
+  end if;
+  if not private.business_subscription_valid(v_session.business_id) then
+    return jsonb_build_object('error', 'Shop subscription has expired. Renew to continue.');
+  end if;
+  if v_session.payment_status <> 'pending' then
+    return jsonb_build_object('error', 'Payment already reviewed');
+  end if;
+  update public.spin_sessions
+  set payment_status = p_decision,
+      approved_at = case when p_decision = 'approved' then now() else null end,
+      approved_by = auth.uid()
+  where id = v_session.id;
+  return jsonb_build_object('success', true, 'payment_status', p_decision);
+end;
+$function$;

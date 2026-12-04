@@ -318,7 +318,21 @@ async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='
       businessRow=created;
     }
   }
-  if(!businessRow)throw new Error('Business Name ya Mobile Number match nahi hua. Signup ke waqt use ki gayi details check karein.');
+  if(!businessRow)throw new Error('Business account match nahi hua. Dobara business select karein.');
+  // Re-bind older saved sessions to their selected business before touching protected data.
+  if(String(user.app_metadata?.active_business_id||'')!==String(businessRow.id)){
+    const session=await getFreshBusinessSession();
+    const response=await fetch(BUSINESS_SUPABASE_URL+'/functions/v1/set-active-business',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','apikey':BUSINESS_SUPABASE_KEY,'Authorization':'Bearer '+session.access_token},
+      body:JSON.stringify({business_id:businessRow.id})
+    });
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||'Secure business context set nahi ho paya.');
+    const refreshed=await businessAuthClient.auth.refreshSession();
+    if(refreshed.error||!refreshed.data.session)throw new Error('Business security session refresh nahi ho paya.');
+    user=refreshed.data.session.user;
+  }
   currentBusinessId=businessRow.id;
   const ownerEmail=String(user.email||'').trim().toLowerCase();
   const isAdmin=ownerEmail==='anshukumar94074@gmail.com';

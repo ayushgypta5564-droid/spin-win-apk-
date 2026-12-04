@@ -899,18 +899,27 @@ const cloudProductIds={};
 const cloudProductKeys=new Set();
 function loadCustomProducts(){customProducts={};}
 async function loadBusinessCloudData(businessId,includeBuiltInProducts=false){
+  // Clear the previous business from memory and the UI before any network request.
+  // If the next business's query fails, old products/QR/logo must not remain visible.
   currentBusinessId=businessId;
+  Object.keys(productConfig).forEach(k=>delete productConfig[k]);
+  Object.keys(cloudProductIds).forEach(k=>delete cloudProductIds[k]);
+  cloudProductKeys.clear();
+  Object.keys(customProducts).forEach(k=>delete customProducts[k]);
+  refreshProductSuggestions();
+  if(typeof renderSettings==='function')renderSettings();
+  if(typeof renderProducts==='function')renderProducts();
+  $('paymentQrImage').removeAttribute('src');
+  $('paymentQrImage').hidden=true;
+  $('paymentQrPlaceholder').hidden=false;
+  applyBusinessLogo(null);
   const {data:businessSettings,error:settingsError}=await businessAuthClient.from('businesses').select('deleted_product_keys').eq('id',businessId).single();
   if(settingsError)throw settingsError;
   const deletedProductKeys=Array.isArray(businessSettings.deleted_product_keys)?businessSettings.deleted_product_keys:[];
   const {data,error}=await businessAuthClient.from('products').select('id,product_name,product_price,wheel_options,spin_results,product_type').eq('business_id',businessId);
   if(error)throw error;
-  // Never let one account inherit the hard-coded starter catalog or another account's in-memory products.
-  Object.keys(productConfig).forEach(k=>delete productConfig[k]);
+  // Built-in starter offers are reserved for the explicitly authorized admin account.
   if(includeBuiltInProducts)Object.assign(productConfig,JSON.parse(JSON.stringify(BUILT_IN_PRODUCT_CONFIG)));
-  cloudProductKeys.clear();
-  Object.keys(cloudProductIds).forEach(k=>delete cloudProductIds[k]);
-  Object.keys(customProducts).forEach(k=>delete customProducts[k]);
   for(const row of (data||[])){
     const type=row.product_type==='free'?'free':'cash';
     const key=productKeyFor(row.product_name,type);

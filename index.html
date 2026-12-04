@@ -423,10 +423,12 @@ async function checkBusinessAccess(user,selectedBusinessName='',selectedMobile='
 function getSubscriptionPaymentMode(){
   const requestedMode=new URLSearchParams(window.location.search).get('payment_mode');
   const host=window.location.hostname.toLowerCase();
-  // This dedicated Vercel preview hostname is reserved for Test Mode.
-  // The production hostname remains Live Mode unless explicitly overridden for diagnostics.
-  const isDedicatedPreview=host.endsWith('-anshugupta5564-3784.vercel.app');
-  return requestedMode==='test'||isDedicatedPreview?'test':'live';
+  // Only the canonical production hostname may use Live Mode.
+  // Every Preview, localhost, and other hostname is locked to Test Mode,
+  // even if a URL parameter attempts to request Live Mode.
+  const isProductionHost=host==='spin-win-saas.vercel.app';
+  if(!isProductionHost)return 'test';
+  return requestedMode==='test'?'test':'live';
 }
 async function updateSubscriptionPricing(){
   try{

@@ -13,6 +13,7 @@ as $$
 $$;
 
 revoke all on function private.active_business_id() from public;
+grant usage on schema private to authenticated;
 grant execute on function private.active_business_id() to authenticated;
 
 -- Business directory remains owner-scoped so the owner can choose among their businesses.
